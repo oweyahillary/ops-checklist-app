@@ -43,6 +43,7 @@ async function listOutletsSummary() {
      SELECT o.id, o.name, l.date AS last_date, l.total, l.passed, l.flags
      FROM outlets o
      LEFT JOIN latest l ON l.outlet_id = o.id
+     WHERE o.active = TRUE
      ORDER BY o.name`
   );
   return rows.map((r) => {

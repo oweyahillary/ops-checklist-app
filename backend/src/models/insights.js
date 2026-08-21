@@ -128,7 +128,7 @@ async function getInsights(days) {
        GROUP BY o.name, s.section`
     )
   ).rows;
-  const allOutlets = (await pool.query('SELECT name FROM outlets ORDER BY name')).rows.map((r) => r.name);
+  const allOutlets = (await pool.query('SELECT name FROM outlets WHERE active = TRUE ORDER BY name')).rows.map((r) => r.name);
   const doneMap = {};
   for (const r of todayRows) (doneMap[r.store] ||= {})[r.section] = { done: true, flags: r.flags };
   const todayStatus = allOutlets.map((store) => ({
