@@ -1,0 +1,14 @@
+{
+  "name": "OPS Checklist",
+  "short_name": "OPS",
+  "description": "Daily operations checklists and store inspections.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1a17",
+  "theme_color": "#1b1a17",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,40 @@
+# Render Blueprint for the Ops Checklist API.
+# In Render: New → Blueprint → point at this repo. Render reads this file and
+# creates the service; then fill the secrets marked `sync: false` in the
+# dashboard (they're intentionally NOT stored here). See docs/DEPLOY.md.
+#
+# The frontend is NOT here — it deploys to Vercel (see frontend/vercel.json).
+# The database is NOT here — it's Neon (paste its URL into DATABASE_URL below).
+
+services:
+  - type: web
+    name: ops-checklist-api
+    runtime: node
+    plan: free
+    rootDir: backend # build & start run inside backend/
+    buildCommand: npm ci
+    startCommand: node src/app.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Neon connection string (starts with postgres://...). SSL is auto-enabled
+      # for non-localhost URLs in config/db.js.
+      - key: DATABASE_URL
+        sync: false
+      # Auto-generated strong secret for signing JWTs. Never commit one.
+      - key: JWT_SECRET
+        generateValue: true
+      # Your Vercel URL, e.g. https://ops-checklist.vercel.app (no trailing slash).
+      # Comma-separate if you add a custom domain later.
+      - key: CORS_ORIGIN
+        sync: false
+      # Cloudflare R2 — leave all four UNSET to keep photos in Postgres instead.
+      - key: R2_ACCOUNT_ID
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false

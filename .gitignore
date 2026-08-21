@@ -1,0 +1,7 @@
+# Never commit anything in nocommit/
+nocommit/
+
+node_modules/
+.env
+.env.*
+*.log

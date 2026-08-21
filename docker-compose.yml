@@ -1,0 +1,20 @@
+# Local Postgres for development/testing only.
+# Run: docker compose up -d
+# Then apply docs/schema.sql + docs/seed_checklist_items.sql, and run
+# backend/scripts/seed_test_data.js — see README "Testing locally".
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ops_checklist
+      POSTGRES_USER: ops_checklist
+      POSTGRES_PASSWORD: local_dev_only
+    ports:
+      - "5432:5432"
+    volumes:
+      - ops_checklist_pgdata:/var/lib/postgresql/data
+
+volumes:
+  ops_checklist_pgdata:
