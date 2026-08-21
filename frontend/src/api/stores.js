@@ -21,3 +21,7 @@ export function updateStore(id, body, token) {
 export function setStoreActive(id, active, token) {
   return apiRequest(`/outlets/${id}/active`, { method: 'POST', body: { active }, token });
 }
+/** deleteStore(id, token) — permanent hard delete (only allowed when the store has no history) */
+export function deleteStore(id, token) {
+  return apiRequest(`/outlets/${id}`, { method: 'DELETE', token });
+}

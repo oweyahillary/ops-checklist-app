@@ -36,7 +36,10 @@ async function listOutlets() {
 async function listOutletsAdmin() {
   const pool = getPool();
   const { rows } = await pool.query(
-    'SELECT id, name, active, created_at FROM outlets ORDER BY active DESC, name ASC'
+    `SELECT o.id, o.name, o.active, o.created_at,
+            (SELECT count(*) FROM submissions s WHERE s.outlet_id = o.id)::int AS inspections
+     FROM outlets o
+     ORDER BY o.active DESC, o.name ASC`
   );
   return rows;
 }
@@ -121,6 +124,36 @@ async function setOutletActive(id, active) {
   return rows[0] || null;
 }
 
+/**
+ * countOutletSubmissions(id)
+ *   Params:  id (number)
+ *   Returns: Promise<number> — how many checklist submissions reference this store
+ *   Purpose: A store's "inspection history". Guards permanent delete — a store
+ *            with submissions can't be hard-deleted (FK), so we block it.
+ */
+async function countOutletSubmissions(id) {
+  const pool = getPool();
+  const { rows } = await pool.query(
+    'SELECT count(*)::int AS n FROM submissions WHERE outlet_id = $1',
+    [id]
+  );
+  return rows[0].n;
+}
+
+/**
+ * deleteOutlet(id)
+ *   Params:  id (number)
+ *   Returns: Promise<{id} | null>
+ *   Purpose: Permanent hard delete. Only safe when the store has no submissions
+ *            (and no users) referencing it — callers must check first. Returns
+ *            null if the id didn't exist.
+ */
+async function deleteOutlet(id) {
+  const pool = getPool();
+  const { rows } = await pool.query('DELETE FROM outlets WHERE id = $1 RETURNING id', [id]);
+  return rows[0] || null;
+}
+
 module.exports = {
   listOutlets,
   listOutletsAdmin,
@@ -129,4 +162,6 @@ module.exports = {
   createOutlet,
   renameOutlet,
   setOutletActive,
+  countOutletSubmissions,
+  deleteOutlet,
 };

@@ -9,7 +9,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchStoresAdmin, createStore, updateStore, setStoreActive } from '../api/stores';
+import { fetchStoresAdmin, createStore, updateStore, setStoreActive, deleteStore } from '../api/stores';
 
 export default function ManageStores() {
   const { token } = useAuth();
@@ -63,6 +63,16 @@ export default function ManageStores() {
     await load();
   }
 
+  async function removePermanently(s) {
+    if (!window.confirm(`Permanently delete "${s.name}"? This cannot be undone.`)) return;
+    try {
+      await deleteStore(s.id, token);
+      await load();
+    } catch (err) {
+      window.alert(err.data?.error || 'Could not delete this store.');
+    }
+  }
+
   if (loading) return <p className="loading-text">Loading stores…</p>;
 
   return (
@@ -78,12 +88,20 @@ export default function ManageStores() {
             <div>
               <span className="user-name">{s.name}</span>
               {!s.active && <span className="tag tag-muted">Removed</span>}
+              {s.inspections > 0 && (
+                <span className="tag tag-muted">{s.inspections} inspection{s.inspections > 1 ? 's' : ''}</span>
+              )}
             </div>
             <div className="manage-item-actions">
               <button className="icon-btn" onClick={() => openEdit(s)}>Rename</button>
               <button className="icon-btn" onClick={() => toggleActive(s)}>
                 {s.active ? 'Remove' : 'Restore'}
               </button>
+              {s.inspections === 0 && (
+                <button className="icon-btn" style={{ color: '#c1121f' }} onClick={() => removePermanently(s)}>
+                  Delete forever
+                </button>
+              )}
             </div>
           </div>
         ))}

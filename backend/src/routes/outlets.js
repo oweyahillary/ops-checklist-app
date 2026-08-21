@@ -14,10 +14,13 @@ const express = require('express');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const {
   listOutletsAdmin,
+  getOutletById,
   getOutletByName,
   createOutlet,
   renameOutlet,
   setOutletActive,
+  countOutletSubmissions,
+  deleteOutlet,
 } = require('../models/outlet');
 
 const router = express.Router();
@@ -54,6 +57,32 @@ router.post('/:id/active', wrap(async (req, res) => {
   const outlet = await setOutletActive(Number(req.params.id), !!req.body.active);
   if (!outlet) return res.status(404).json({ error: 'Not found' });
   res.json(outlet);
+}));
+
+// Permanent hard delete — only for stores with no inspection history. A store
+// with submissions is blocked (409) so its records/reports can't be orphaned;
+// remove (soft delete) it instead.
+router.delete('/:id', wrap(async (req, res) => {
+  const id = Number(req.params.id);
+  const outlet = await getOutletById(id);
+  if (!outlet) return res.status(404).json({ error: 'Not found' });
+
+  if (await countOutletSubmissions(id) > 0) {
+    return res.status(409).json({
+      error: 'This store has inspection history and can’t be permanently deleted. Remove it instead.',
+    });
+  }
+
+  try {
+    await deleteOutlet(id);
+  } catch (e) {
+    // 23503 = FK violation (e.g. a user still references this store).
+    if (e.code === '23503') {
+      return res.status(409).json({ error: 'This store is still referenced elsewhere and can’t be permanently deleted.' });
+    }
+    throw e;
+  }
+  res.json({ id, deleted: true });
 }));
 
 module.exports = router;
