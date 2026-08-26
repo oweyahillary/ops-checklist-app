@@ -17,7 +17,7 @@ const {
   getOutletById,
   getOutletByName,
   createOutlet,
-  renameOutlet,
+  updateOutlet,
   setOutletActive,
   countOutletSubmissions,
   deleteOutlet,
@@ -27,14 +27,25 @@ const router = express.Router();
 router.use(requireAuth, requireRole('admin'));
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
+// Optional manager email — validate only when a non-empty value is given.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+function readManagerEmail(body) {
+  const raw = (body.managerEmail || '').trim();
+  if (!raw) return { email: null };
+  if (!EMAIL_RE.test(raw)) return { error: 'Manager email is not a valid email address' };
+  return { email: raw };
+}
+
 router.get('/', wrap(async (req, res) => res.json(await listOutletsAdmin())));
 
 router.post('/', wrap(async (req, res) => {
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Store name is required' });
+  const mgr = readManagerEmail(req.body);
+  if (mgr.error) return res.status(400).json({ error: mgr.error });
   if (await getOutletByName(name)) return res.status(409).json({ error: 'A store with that name already exists' });
 
-  const outlet = await createOutlet(name);
+  const outlet = await createOutlet(name, mgr.email);
   res.status(201).json(outlet);
 }));
 
@@ -42,13 +53,15 @@ router.patch('/:id', wrap(async (req, res) => {
   const id = Number(req.params.id);
   const name = (req.body.name || '').trim();
   if (!name) return res.status(400).json({ error: 'Store name is required' });
+  const mgr = readManagerEmail(req.body);
+  if (mgr.error) return res.status(400).json({ error: mgr.error });
 
   const existing = await getOutletByName(name);
   if (existing && existing.id !== id) {
     return res.status(409).json({ error: 'A store with that name already exists' });
   }
 
-  const outlet = await renameOutlet(id, name);
+  const outlet = await updateOutlet(id, name, mgr.email);
   if (!outlet) return res.status(404).json({ error: 'Not found' });
   res.json(outlet);
 }));

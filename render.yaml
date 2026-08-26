@@ -43,3 +43,20 @@ services:
         sync: false
       - key: R2_BUCKET
         sync: false
+      # Report email (optional) — when a store finishes all its checklists for
+      # the day, the report is emailed to every active admin that has an email
+      # on their account (Manage Users) + the store's manager email (Manage
+      # Stores). Leave SMTP_* unset to disable. Gmail: smtp.gmail.com:465 with an
+      # App Password. See backend/.env.example.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: APP_URL
+        sync: false

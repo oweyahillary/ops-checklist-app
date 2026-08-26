@@ -17,6 +17,7 @@ const {
   listFlaggedAnswers,
 } = require('../models/submission');
 const { streamFlaggedReport } = require('../reports/flaggedReportPdf');
+const { notifyIfDayComplete } = require('../services/reportNotifier');
 
 const router = express.Router();
 const VALID_SECTIONS = ['opening', 'shift', 'closing'];
@@ -71,6 +72,13 @@ router.post('/', requireAuth, async (req, res) => {
       answers,
     });
     res.status(201).json(result);
+
+    // Fire-and-forget: once this store has submitted all three sections for the
+    // day, email the report to the admins + the store's manager. Never let an
+    // email problem affect the submission response (already sent above).
+    notifyIfDayComplete(Number(outletId), shiftDate).catch((e) =>
+      console.error('[reportNotifier] failed:', e.message)
+    );
   } catch (err) {
     if (err.message === 'DUPLICATE_SUBMISSION') {
       return res.status(409).json({ error: 'Already submitted for this outlet/section/date' });

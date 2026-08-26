@@ -36,7 +36,7 @@ async function listOutlets() {
 async function listOutletsAdmin() {
   const pool = getPool();
   const { rows } = await pool.query(
-    `SELECT o.id, o.name, o.active, o.created_at,
+    `SELECT o.id, o.name, o.active, o.manager_email, o.created_at,
             (SELECT count(*) FROM submissions s WHERE s.outlet_id = o.id)::int AS inspections
      FROM outlets o
      ORDER BY o.active DESC, o.name ASC`
@@ -55,7 +55,7 @@ async function listOutletsAdmin() {
 async function getOutletById(outletId) {
   const pool = getPool();
   const { rows } = await pool.query(
-    'SELECT id, name, active, created_at FROM outlets WHERE id = $1',
+    'SELECT id, name, active, manager_email, created_at FROM outlets WHERE id = $1',
     [outletId]
   );
   return rows[0] || null;
@@ -84,26 +84,29 @@ async function getOutletByName(name) {
  *   Purpose: Inserts a new store. Admin only. Callers should reject duplicate
  *            names first via getOutletByName.
  */
-async function createOutlet(name) {
+async function createOutlet(name, managerEmail = null) {
   const pool = getPool();
   const { rows } = await pool.query(
-    'INSERT INTO outlets (name) VALUES ($1) RETURNING id, name, active, created_at',
-    [name]
+    `INSERT INTO outlets (name, manager_email) VALUES ($1, $2)
+     RETURNING id, name, active, manager_email, created_at`,
+    [name, managerEmail || null]
   );
   return rows[0];
 }
 
 /**
- * renameOutlet(id, name)
- *   Params:  id (number), name (string)
- *   Returns: Promise<{id, name, active, created_at} | null>
- *   Purpose: Renames a store. Returns null if the id doesn't exist.
+ * updateOutlet(id, name, managerEmail)
+ *   Params:  id (number), name (string), managerEmail (string|null)
+ *   Returns: Promise<{id, name, active, manager_email, created_at} | null>
+ *   Purpose: Updates a store's name and manager email. Returns null if the id
+ *            doesn't exist. Pass managerEmail null/'' to clear it.
  */
-async function renameOutlet(id, name) {
+async function updateOutlet(id, name, managerEmail = null) {
   const pool = getPool();
   const { rows } = await pool.query(
-    'UPDATE outlets SET name = $2 WHERE id = $1 RETURNING id, name, active, created_at',
-    [id, name]
+    `UPDATE outlets SET name = $2, manager_email = $3 WHERE id = $1
+     RETURNING id, name, active, manager_email, created_at`,
+    [id, name, managerEmail || null]
   );
   return rows[0] || null;
 }
@@ -160,7 +163,7 @@ module.exports = {
   getOutletById,
   getOutletByName,
   createOutlet,
-  renameOutlet,
+  updateOutlet,
   setOutletActive,
   countOutletSubmissions,
   deleteOutlet,

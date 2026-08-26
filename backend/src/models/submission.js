@@ -225,9 +225,73 @@ async function listFlaggedAnswers({ outletId, dateFrom, dateTo } = {}) {
   }));
 }
 
+/**
+ * getSubmittedSections(outletId, shiftDate) -> Promise<string[]>
+ *   The sections a store has already submitted for a date. Used to detect when
+ *   the day is complete (all of opening/shift/closing present) so the report
+ *   email fires exactly once — when the final section lands.
+ */
+async function getSubmittedSections(outletId, shiftDate) {
+  const pool = getPool();
+  const { rows } = await pool.query(
+    'SELECT section FROM submissions WHERE outlet_id = $1 AND shift_date = $2',
+    [outletId, shiftDate]
+  );
+  return rows.map((r) => r.section);
+}
+
+/**
+ * getDayReport(outletId, shiftDate)
+ *   Returns: Promise<{ outlet, sections, flags, totalFlags }>
+ *     outlet   — { id, name, manager_email } (or null if the store is gone)
+ *     sections — one row per submitted section: { section, submittedBy,
+ *                submittedAt, total, flags }
+ *     flags    — the flagged items across the day (from listFlaggedAnswers)
+ *   Purpose: Everything the "day complete" report email needs.
+ */
+async function getDayReport(outletId, shiftDate) {
+  const pool = getPool();
+
+  const { rows: outletRows } = await pool.query(
+    'SELECT id, name, manager_email FROM outlets WHERE id = $1',
+    [outletId]
+  );
+  const outlet = outletRows[0] || null;
+
+  const { rows: sectionRows } = await pool.query(
+    `SELECT s.section, s.submitted_at, u.name AS submitted_by,
+            COUNT(sa.id)::int AS total,
+            COUNT(sa.id) FILTER (WHERE sa.flagged)::int AS flags
+     FROM submissions s
+     JOIN users u ON u.id = s.submitted_by
+     LEFT JOIN submission_answers sa ON sa.submission_id = s.id
+     WHERE s.outlet_id = $1 AND s.shift_date = $2
+     GROUP BY s.id, u.name
+     ORDER BY s.submitted_at ASC`,
+    [outletId, shiftDate]
+  );
+
+  const flags = await listFlaggedAnswers({ outletId, dateFrom: shiftDate, dateTo: shiftDate });
+
+  return {
+    outlet,
+    sections: sectionRows.map((r) => ({
+      section: r.section,
+      submittedBy: r.submitted_by,
+      submittedAt: r.submitted_at,
+      total: r.total,
+      flags: r.flags,
+    })),
+    flags,
+    totalFlags: flags.length,
+  };
+}
+
 module.exports = {
   createSubmission,
   getSubmission,
   listSubmissionsForDate,
   listFlaggedAnswers,
+  getSubmittedSections,
+  getDayReport,
 };

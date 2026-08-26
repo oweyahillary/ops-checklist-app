@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers, createUser, updateUser, setUserActive } from '../api/users';
 
-const BLANK = { name: '', role: 'staff', pin: '' };
+const BLANK = { name: '', role: 'staff', pin: '', email: '' };
 
 export default function ManageUsers() {
   const { token, user } = useAuth();
@@ -35,7 +35,7 @@ export default function ManageUsers() {
     setEditing({ new: true });
   }
   function openEdit(u) {
-    setForm({ name: u.name, role: u.role, pin: '' });
+    setForm({ name: u.name, role: u.role, pin: '', email: u.email || '' });
     setError(null);
     setEditing(u);
   }
@@ -50,9 +50,9 @@ export default function ManageUsers() {
     setError(null);
     try {
       if (editing.new) {
-        await createUser({ name: form.name.trim(), role: form.role, pin: form.pin }, token);
+        await createUser({ name: form.name.trim(), role: form.role, pin: form.pin, email: form.email.trim() }, token);
       } else {
-        const body = { name: form.name.trim(), role: form.role };
+        const body = { name: form.name.trim(), role: form.role, email: form.email.trim() };
         if (settingPin) body.pin = form.pin;
         await updateUser(editing.id, body, token);
       }
@@ -88,6 +88,7 @@ export default function ManageUsers() {
                 {u.role === 'admin' ? 'Admin' : 'Normal'}
               </span>
               {!u.active && <span className="tag tag-muted">Inactive</span>}
+              {u.email && <div style={{ fontSize: '12px', color: '#666', marginTop: '2px' }}>✉ {u.email}</div>}
             </div>
             <div className="manage-item-actions">
               <button className="icon-btn" onClick={() => openEdit(u)}>Edit / PIN</button>
@@ -128,6 +129,20 @@ export default function ManageUsers() {
                 <option value="staff">Normal — submit checklists only</option>
                 <option value="admin">Admin — full access</option>
               </select>
+            </label>
+
+            <label className="field">
+              <span className="field-l">Email <span style={{ color: '#888', fontWeight: 400 }}>(optional)</span></span>
+              <input
+                className="field-input"
+                type="email"
+                placeholder="name@company.com"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+              />
+              <span style={{ fontSize: '12px', color: '#888', marginTop: '4px' }}>
+                Admins with an email get the day's report when a store completes all its checklists.
+              </span>
             </label>
 
             <label className="field">

@@ -3,10 +3,11 @@
 -- Station-based Handover/PM checklists are v2 (see README "Future Modules").
 
 CREATE TABLE outlets (
-    id          SERIAL PRIMARY KEY,
-    name        VARCHAR(100) NOT NULL,
-    active      BOOLEAN NOT NULL DEFAULT TRUE, -- removed stores (soft delete) drop out of the login/submit pickers but keep their history
-    created_at  TIMESTAMP DEFAULT NOW()
+    id            SERIAL PRIMARY KEY,
+    name          VARCHAR(100) NOT NULL,
+    active        BOOLEAN NOT NULL DEFAULT TRUE, -- removed stores (soft delete) drop out of the login/submit pickers but keep their history
+    manager_email TEXT,                          -- optional; CC'd on the day's report email once all checklists are in
+    created_at    TIMESTAMP DEFAULT NOW()
 );
 
 CREATE TABLE users (
@@ -14,6 +15,7 @@ CREATE TABLE users (
     outlet_id   INTEGER REFERENCES outlets(id),       -- null for admins (act on any store)
     name        VARCHAR(100) NOT NULL,
     role        VARCHAR(20) NOT NULL DEFAULT 'staff', -- 'staff' (normal) | 'admin'
+    email       TEXT,                                 -- optional; active admins with an email receive the day's report notifications
     pin_hash    VARCHAR(255) NOT NULL,                -- PIN-only login; PIN unique among active users
     active      BOOLEAN NOT NULL DEFAULT TRUE,        -- deactivated users can't log in (soft delete)
     created_at  TIMESTAMP DEFAULT NOW()

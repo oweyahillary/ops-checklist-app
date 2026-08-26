@@ -91,9 +91,24 @@ async function findByPin(pin) {
 async function listUsers() {
   const pool = getPool();
   const { rows } = await pool.query(
-    'SELECT id, name, role, active FROM users ORDER BY active DESC, role, name'
+    'SELECT id, name, role, email, active FROM users ORDER BY active DESC, role, name'
   );
   return rows;
+}
+
+/**
+ * listAdminEmails() -> Promise<string[]>
+ *   Emails of ACTIVE admins that have one set. These are the report-notification
+ *   recipients — because it reads live from the users table, deactivating or
+ *   deleting an admin automatically stops their emails.
+ */
+async function listAdminEmails() {
+  const pool = getPool();
+  const { rows } = await pool.query(
+    `SELECT email FROM users
+     WHERE role = 'admin' AND active = TRUE AND email IS NOT NULL AND email <> ''`
+  );
+  return rows.map((r) => r.email);
 }
 
 /** setUserActive(id, active) — deactivate/reactivate a login (soft, keeps history). */
@@ -106,12 +121,12 @@ async function setUserActive(id, active) {
   return rows[0] || null;
 }
 
-/** updateUser(id, {name, role}) — edit name/role (not the PIN). */
-async function updateUser(id, { name, role }) {
+/** updateUser(id, {name, role, email}) — edit name/role/email (not the PIN). */
+async function updateUser(id, { name, role, email }) {
   const pool = getPool();
   const { rows } = await pool.query(
-    'UPDATE users SET name = $2, role = $3 WHERE id = $1 RETURNING id, name, role, active',
-    [id, name, role]
+    'UPDATE users SET name = $2, role = $3, email = $4 WHERE id = $1 RETURNING id, name, role, email, active',
+    [id, name, role, email || null]
   );
   return rows[0] || null;
 }
@@ -134,14 +149,14 @@ async function resetPin(id, pin) {
  *   Purpose: Hashes the PIN and inserts a new user. Used by admin setup
  *            when onboarding staff at an outlet. Response omits pin_hash.
  */
-async function createUser({ outletId, name, role, pin }) {
+async function createUser({ outletId, name, role, pin, email }) {
   const pinHash = await hashPin(pin);
   const pool = getPool();
   const { rows } = await pool.query(
-    `INSERT INTO users (outlet_id, name, role, pin_hash)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, outlet_id, name, role`,
-    [outletId, name, role, pinHash]
+    `INSERT INTO users (outlet_id, name, role, pin_hash, email)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, outlet_id, name, role, email`,
+    [outletId, name, role, pinHash, email || null]
   );
   return rows[0];
 }
@@ -153,6 +168,7 @@ module.exports = {
   getUserById,
   findByPin,
   listUsers,
+  listAdminEmails,
   setUserActive,
   updateUser,
   resetPin,
