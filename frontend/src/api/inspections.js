@@ -8,7 +8,7 @@
 
 import { apiRequest } from './client';
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /** fetchStores(token) -> [{ outletId, name, lastDate, passed, total, pct, flags }] */
 export function fetchStores(token) {

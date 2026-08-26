@@ -12,6 +12,8 @@
 
 require('dotenv').config({ path: '../nocommit/.env' });
 
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 
@@ -48,6 +50,22 @@ app.use('/api/checklist-items', checklistAdminRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/outlets', outletsRoutes);
 app.use('/api/settings', settingsRoutes);
+
+// --- Serve the built React frontend (single-origin deploy) -----------------
+// The Render build step compiles ../frontend into ../frontend/dist; serving it
+// here means the whole app (UI + API) lives on ONE URL — no separate frontend
+// host and no CORS. Guarded by existsSync so local API-only dev still boots
+// (there the UI runs on Vite :5173, which proxies /api back to this server —
+// see frontend/vite.config.js).
+const distDir = path.join(__dirname, '..', '..', 'frontend', 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  // SPA fallback: any non-API GET returns index.html so client-side routing works.
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api/')) return next();
+    res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
 
 // Must be mounted last — Express recognizes it as an error handler by arity.
 app.use(errorHandler);

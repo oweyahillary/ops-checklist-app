@@ -6,7 +6,11 @@
  * repeat try/catch + JSON parsing everywhere.
  */
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api';
+// Same-origin by default: the API is served from the same host as this app
+// (Express serves the built frontend on Render). In local dev, Vite proxies
+// '/api' to the backend on :4000 (see vite.config.js). Override with
+// VITE_API_BASE_URL only if the API lives on a different host.
+const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /**
  * apiRequest(path, { method, body, token })

@@ -3,7 +3,9 @@
 # creates the service; then fill the secrets marked `sync: false` in the
 # dashboard (they're intentionally NOT stored here). See docs/DEPLOY.md.
 #
-# The frontend is NOT here — it deploys to Vercel (see frontend/vercel.json).
+# The frontend builds HERE too: the build step compiles ../frontend into
+# ../frontend/dist and app.js serves it, so this one service hosts UI + API on
+# a single URL (no Vercel, no CORS needed).
 # The database is NOT here — it's Neon (paste its URL into DATABASE_URL below).
 
 services:
@@ -12,7 +14,10 @@ services:
     runtime: node
     plan: free
     rootDir: backend # build & start run inside backend/
-    buildCommand: npm ci
+    # Install API deps, then build the React frontend into ../frontend/dist,
+    # which app.js serves. --include=dev ensures Vite (a devDependency) installs
+    # even under NODE_ENV=production.
+    buildCommand: npm ci && cd ../frontend && npm ci --include=dev && npm run build
     startCommand: node src/app.js
     healthCheckPath: /api/health
     envVars:
