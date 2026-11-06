@@ -32,7 +32,7 @@ export default function InspectionsList({ store, onOpenReport }) {
     setBusy(date);
     try {
       const blob = await downloadInspectionReport(store.outletId, date, token);
-      triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
+      await triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
     } catch {
       /* ignore — the row stays put */
     } finally {

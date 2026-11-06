@@ -31,7 +31,7 @@ export default function InspectionReport({ store, date }) {
     setBusy(true);
     try {
       const blob = await downloadInspectionReport(store.outletId, date, token);
-      triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
+      await triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
     } catch {
       /* ignore */
     } finally {

@@ -2,6 +2,34 @@
  * utils/ui.js — small shared UI helpers.
  */
 
+import { Capacitor } from '@capacitor/core';
+import { Filesystem, Directory } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1]);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
+}
+
+/** shareFile(blob, filename) — native share sheet for a generated file. */
+export async function shareFile(blob, filename) {
+  const { uri } = await Filesystem.writeFile({
+    path: filename,
+    data: await blobToBase64(blob),
+    directory: Directory.Cache,
+  });
+  try {
+    await Share.share({ title: filename, files: [uri] });
+  } catch (err) {
+    // Closing the share sheet without picking an app isn't an error.
+    if (!/cancel/i.test(String(err && err.message))) throw err;
+  }
+}
+
 /** scoreClass(pct) -> '' | 'good' | 'warn' | 'bad' for colour-coding scores. */
 export function scoreClass(pct) {
   if (pct === null || pct === undefined) return '';
@@ -10,8 +38,16 @@ export function scoreClass(pct) {
   return 'bad';
 }
 
-/** triggerDownload(blob, filename) — save a Blob to the user's device. */
-export function triggerDownload(blob, filename) {
+/**
+ * triggerDownload(blob, filename) — save a Blob to the user's device.
+ * In the Android app a download link does nothing, so the file is written to
+ * the app's cache and handed to the share sheet (WhatsApp, email, Drive…).
+ */
+export async function triggerDownload(blob, filename) {
+  if (Capacitor.isNativePlatform()) {
+    await shareFile(blob, filename);
+    return;
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

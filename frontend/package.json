@@ -5,14 +5,27 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:android": "vite --mode android",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "android:sync": "vite build --mode android && cap sync android",
+    "android:apk": "vite build --mode android && cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:open": "cap open android"
   },
   "dependencies": {
+    "@capacitor/android": "8.5.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.5.3",
+    "@capacitor/filesystem": "8.1.4",
+    "@capacitor/share": "8.0.3",
+    "@electric-sql/pglite": "0.5.10",
+    "bcryptjs": "3.0.3",
+    "pdfkit": "0.20.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.5.3",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.1"
   }

@@ -8,7 +8,9 @@
  * Picking a store opens StoreView; admins also see its inspections/reports.
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useAuth } from './context/AuthContext';
 import Login from './pages/Login';
 import StoresList from './components/StoresList';
@@ -17,6 +19,8 @@ import Insights from './pages/Insights';
 import ManageChecklist from './pages/ManageChecklist';
 import ManageUsers from './pages/ManageUsers';
 import ManageStores from './pages/ManageStores';
+import DeviceData from './pages/DeviceData';
+import { IS_LOCAL } from './config';
 
 const ADMIN_TABS = [
   { key: 'insights', label: 'Insights' },
@@ -24,6 +28,8 @@ const ADMIN_TABS = [
   { key: 'checklist', label: 'Checklist' },
   { key: 'users', label: 'Users' },
   { key: 'managestores', label: 'Manage Stores' },
+  // On-device data needs backing up; a server deployment doesn't.
+  ...(IS_LOCAL ? [{ key: 'backup', label: 'Backup' }] : []),
 ];
 
 export default function App() {
@@ -31,6 +37,20 @@ export default function App() {
   const isAdmin = user && user.role === 'admin';
   const [store, setStore] = useState(null);
   const [view, setView] = useState('insights'); // admins only
+
+  // Android back button: leave the open store first; exit only from the top.
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return undefined;
+    const sub = NativeApp.addListener('backButton', () => {
+      if (storeRef.current) setStore(null);
+      else NativeApp.exitApp();
+    });
+    return () => {
+      sub.then((h) => h.remove());
+    };
+  }, []);
 
   function handleLogout() {
     logout();
@@ -89,6 +109,7 @@ export default function App() {
               {activeView === 'checklist' && isAdmin && <ManageChecklist />}
               {activeView === 'users' && isAdmin && <ManageUsers />}
               {activeView === 'managestores' && isAdmin && <ManageStores />}
+              {activeView === 'backup' && isAdmin && IS_LOCAL && <DeviceData />}
             </div>
           )}
         </div>

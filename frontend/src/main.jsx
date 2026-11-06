@@ -4,6 +4,7 @@
  */
 
 import React from 'react';
+import { Capacitor } from '@capacitor/core';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -20,6 +21,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 // Register the service worker so the app is installable on a phone home screen.
 // (Registered directly rather than on `load`, which may already have fired by
 // the time this module runs.)
-if ('serviceWorker' in navigator) {
+// Not in the Android app: its files are bundled inside the APK already.
+if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

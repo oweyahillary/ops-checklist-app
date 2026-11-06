@@ -3,10 +3,14 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // The app calls the API at the relative '/api' (same-origin in production).
-  // In dev, proxy that to the local backend on :4000 so it works the same way.
+  // PGlite ships its own WASM + data files; pre-bundling breaks their URLs.
+  optimizeDeps: { exclude: ['@electric-sql/pglite'] },
   server: {
     port: 5173,
+    // Remote mode only: the app calls '/api'; proxy it to the local backend.
     proxy: { '/api': 'http://localhost:4000' },
+    // Local mode imports docs/schema.sql + the checklist seed (outside frontend/).
+    fs: { allow: ['..'] },
   },
+  worker: { format: 'es' },
 });

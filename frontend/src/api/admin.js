@@ -8,10 +8,7 @@
  * defense, not the only one.
  */
 
-import { apiRequest } from './client';
-import { reportUnauthorized } from './session';
-
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+import { apiRequest, apiBlob } from './client';
 
 /**
  * fetchTodayStatus(date, token) -> Promise<[{outletId, outletName, section, submittedAt, flaggedCount}]>
@@ -48,10 +45,5 @@ export async function downloadFlaggedReport({ outletId, dateFrom, dateTo } = {},
   if (dateFrom) params.set('dateFrom', dateFrom);
   if (dateTo) params.set('dateTo', dateTo);
   const query = params.toString() ? `?${params.toString()}` : '';
-  const res = await fetch(`${BASE_URL}/submissions/report.pdf${query}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (res.status === 401) reportUnauthorized();
-  if (!res.ok) throw new Error('Could not generate the report');
-  return res.blob();
+  return apiBlob(`/submissions/report.pdf${query}`, token, 'Could not generate the report');
 }

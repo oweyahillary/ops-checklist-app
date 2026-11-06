@@ -430,16 +430,7 @@ How the pieces are already wired in code:
 - CORS locks to `CORS_ORIGIN` (your Vercel URL) in prod, stays open locally.
 - Frontend calls `VITE_API_BASE_URL` (baked at build time) → your Render `/api`.
 
-**APK — Capacitor (reuses 100% of this code)**
-```
-npm i @capacitor/core @capacitor/cli @capacitor/android
-npx cap init "OPS Checklist" app.opschecklist --web-dir dist
-npm run build && npx cap add android && npx cap sync
-npx cap open android   # Android Studio → Build > Generate Signed APK
-```
-- For the best capture, swap `getUserMedia` for the `@capacitor/camera` plugin.
-- Distribute by **sideloading** the APK to staff phones, or publish to Play Store.
-- Lighter alternative: a **TWA** (PWABuilder / Bubblewrap) wraps the hosted PWA into an APK with almost no code, but needs the app always online.
+**APK — built. See "Module 9 — Android app (local-first)" below.**
 
 **Needs you (external accounts — can't be done from this repo):** a cloud host + the
 deploy, an Android **signing key** (`keytool`) to build the APK, and — only for Play
@@ -453,3 +444,50 @@ Store — a Google Play developer account ($25). Sideloading needs none of that.
 - `seed_test_data.js` is throwaway fixtures, not a real outlet-onboarding flow — that'd be a good next module if more outlets get added regularly.
 - Production deploy is configured (Vercel + Render + Neon + Cloudflare R2) — see [`docs/DEPLOY.md`](docs/DEPLOY.md). Photos are env-switched between Postgres (local) and R2 (cloud).
 - Sheet2's station-based Handover/PM duty checklists remain v2, not built.
+
+### Module 9 — Android app (local-first, no server)
+
+The React frontend is packaged as a native Android app with **Capacitor**
+(`frontend/android/`, app id `com.beryl.opschecklist`). In the app, **all data
+lives on the phone**: no server, no database bill, works offline.
+
+**How it works: one switch, same screens.** `src/config.js` picks the data mode:
+- `local`: used by `vite --mode android` (all `android:*` scripts). `api/client.js`
+  sends every request to `src/local/router.js`, which answers the *same REST
+  paths* as the Express backend, with the same validation and role checks,
+  on the device. No screen or `api/*.js` module knows the difference.
+- `remote`: the default for a plain `vite build`, so the hosted web deploy keeps
+  calling the Express API. Override with `VITE_DATA_MODE`.
+
+**On-device storage**
+- `src/local/db.js`: **PGlite** (real PostgreSQL compiled to WASM) persisted in
+  the WebView's IndexedDB. It runs `docs/schema.sql` + the checklist seed, so the
+  local models in `src/local/models/` are **ports of the backend models with
+  identical SQL**. Schema changes go in `LOCAL_MIGRATIONS` (append-only).
+- `src/local/photos.js`: photos are files in the app's private storage
+  (`@capacitor/filesystem`); `attachments.storage = 'file'`, `object_key` = path.
+- `src/local/reports/`: the backend's pdfkit report layouts, returning a Blob.
+  On the phone `utils/ui.triggerDownload` opens the **share sheet** (WhatsApp,
+  email, Drive) instead of downloading.
+- Fresh install → `pages/FirstRunSetup.jsx` creates the first admin (name + PIN)
+  and first store. Admins get a **Backup** tab (`pages/DeviceData.jsx`): export
+  the DB as `.tar.gz` via the share sheet, or restore one. **Photos are not in
+  the backup.**
+- Local tokens are unsigned (`local.<payload>.device`, 12h expiry): there's no
+  secret on a phone. Anyone holding the unlocked phone can read the data.
+- No report email on the phone (no mail server); share PDFs instead.
+
+**Ready for a server later (e.g. Azure).** Migration v2 gives every synced table a
+device-generated `uuid` + `synced_at` (NULL = not yet uploaded), so a future sync
+can push rows from many phones into one Azure Database for PostgreSQL without id
+clashes, and upload `storage='file'` photos to Blob Storage. The `backend/` code
+is untouched and deployable; build the app with `VITE_DATA_MODE=remote` and
+`VITE_API_BASE_URL=https://<api>/api` to point it at a server instead.
+
+**Build** (needs JDK 21 + Android SDK 36; `ANDROID_HOME` set):
+```
+cd frontend
+npm run dev:android     # browser preview of the on-device mode
+npm run android:apk     # → android/app/build/outputs/apk/debug/app-debug.apk
+npm run android:open    # Android Studio (signed release builds: Build > Generate Signed App Bundle/APK)
+```

@@ -8,14 +8,39 @@
  *   onLoggedIn (fn()) — optional; called after a successful login.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { login } from '../api/auth';
+import { fetchSetupStatus } from '../api/device';
 import { useAuth } from '../context/AuthContext';
+import { IS_LOCAL } from '../config';
 import PinPad from '../components/PinPad';
+import FirstRunSetup from './FirstRunSetup';
 
 export default function Login({ onLoggedIn }) {
   const { setSession } = useAuth();
   const [pinError, setPinError] = useState(null);
+  // Local mode: a fresh install has no users yet → first-run setup instead.
+  const [setup, setSetup] = useState(IS_LOCAL ? 'checking' : 'done');
+
+  useEffect(() => {
+    if (!IS_LOCAL) return;
+    fetchSetupStatus()
+      .then((s) => setSetup(s.needsSetup ? 'needed' : 'done'))
+      .catch(() => setSetup('error'));
+  }, []);
+
+  if (setup === 'checking') return <p className="loading-text">Starting…</p>;
+  if (setup === 'error') return <p className="pinpad-error">Couldn’t open the on-device database. Close and reopen the app.</p>;
+  if (setup === 'needed') {
+    return (
+      <FirstRunSetup
+        onDone={(token, user) => {
+          setSession(token, user);
+          if (onLoggedIn) onLoggedIn();
+        }}
+      />
+    );
+  }
 
   async function handlePinSubmit(pin) {
     setPinError(null);
