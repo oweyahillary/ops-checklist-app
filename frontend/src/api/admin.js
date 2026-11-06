@@ -9,6 +9,7 @@
  */
 
 import { apiRequest } from './client';
+import { reportUnauthorized } from './session';
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
@@ -50,6 +51,7 @@ export async function downloadFlaggedReport({ outletId, dateFrom, dateTo } = {},
   const res = await fetch(`${BASE_URL}/submissions/report.pdf${query}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) throw new Error('Could not generate the report');
   return res.blob();
 }

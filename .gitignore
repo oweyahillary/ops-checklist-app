@@ -4,6 +4,7 @@ nocommit/
 node_modules/
 .env
 .env.*
+*.env
 *.log
 
 # Built frontend — Render now builds this fresh on every deploy.

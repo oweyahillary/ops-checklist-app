@@ -2,14 +2,21 @@
  * components/CameraCapture.jsx
  *
  * Props:
- *   onCapture (fn(file: File)) — called with a freshly taken JPEG
- *   onClose   (fn()) — dismiss without capturing
+ *   onCapture (fn(file: File)) — called with EACH freshly taken JPEG. The modal
+ *                    stays open after a shot so several photos can be taken in a
+ *                    row; the parent appends each to the item's photos.
+ *   onClose   (fn()) — dismiss the camera (tap "Done" when finished).
  *
  * Purpose: A full-screen camera modal that opens the device camera directly
- * (rear camera on phones) via getUserMedia and captures a frame. There is NO
+ * (rear camera on phones) via getUserMedia and captures frames. There is NO
  * file/gallery option by design — photo evidence for the checklist must be
- * taken on the spot, not uploaded from the camera roll. Requires a secure
- * context (HTTPS, or localhost in dev) and camera permission.
+ * taken on the spot, not uploaded from the camera roll.
+ *
+ * Reliability: on teardown the stream's tracks are stopped AND the <video>'s
+ * srcObject is cleared, so the camera hardware is released cleanly and the next
+ * open (a second photo, or another question) isn't a black frame. An explicit
+ * play() after attaching the stream covers browsers that don't autoplay on
+ * re-open. Requires a secure context (HTTPS, or localhost in dev) + permission.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +26,7 @@ export default function CameraCapture({ onCapture, onClose }) {
   const streamRef = useRef(null);
   const [error, setError] = useState(null);
   const [ready, setReady] = useState(false);
+  const [count, setCount] = useState(0); // photos taken this session (for the Done label)
 
   useEffect(() => {
     let cancelled = false;
@@ -40,6 +48,13 @@ export default function CameraCapture({ onCapture, onClose }) {
         streamRef.current = stream;
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          // Some browsers leave the frame black on a re-open unless play() is
+          // called explicitly (autoplay doesn't always re-trigger).
+          try {
+            await videoRef.current.play();
+          } catch {
+            /* autoPlay attribute will cover most cases */
+          }
           setReady(true);
         }
       } catch (err) {
@@ -56,7 +71,12 @@ export default function CameraCapture({ onCapture, onClose }) {
     start();
     return () => {
       cancelled = true;
-      if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      }
+      // Detach the stopped stream so the camera frees up and re-opens cleanly.
+      if (videoRef.current) videoRef.current.srcObject = null;
     };
   }, []);
 
@@ -71,6 +91,7 @@ export default function CameraCapture({ onCapture, onClose }) {
       (blob) => {
         if (!blob) return;
         onCapture(new File([blob], `photo-${Date.now()}.jpg`, { type: 'image/jpeg' }));
+        setCount((c) => c + 1); // keep the camera open for the next shot
       },
       'image/jpeg',
       0.85
@@ -90,7 +111,7 @@ export default function CameraCapture({ onCapture, onClose }) {
             <video ref={videoRef} className="camera-video" autoPlay playsInline muted />
             <div className="camera-controls">
               <button type="button" className="camera-cancel" onClick={onClose}>
-                Cancel
+                {count > 0 ? `Done (${count})` : 'Cancel'}
               </button>
               <button
                 type="button"

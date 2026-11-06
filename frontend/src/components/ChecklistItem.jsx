@@ -9,11 +9,13 @@
  * Purpose: One row of the checklist. When the NON-compliant (flagged) answer
  *          is selected — usually "No", but "Yes" for negatively phrased items —
  *          the row turns red and reveals a required comment plus optional photo
- *          evidence. Photos are uploaded immediately (downscaled first) and the
- *          returned attachment ids ride along in `value.photos`.
+ *          evidence. Photos are taken with the on-device camera, which stays
+ *          open so several can be captured in a row; each is downscaled,
+ *          uploaded immediately, and its attachment id rides along in
+ *          `value.photos`. (No gallery upload — evidence is captured on the spot.)
  */
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { uploadPhoto } from '../api/attachments';
 import { downscaleImage } from '../utils/image';
@@ -35,6 +37,11 @@ export default function ChecklistItem({ item, value, onChange }) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState(null);
+  // Mirror photos in a ref so back-to-back captures append instead of clobber.
+  const photosRef = useRef(photos);
+  useEffect(() => {
+    photosRef.current = photos;
+  }, [photos]);
 
   function setAnswer(next) {
     // Photos are kept across answer changes; the comment is cleared only when
@@ -47,23 +54,30 @@ export default function ChecklistItem({ item, value, onChange }) {
     onChange(item.id, { comment: next });
   }
 
+  // Capture a photo and append it. The camera modal stays open (see
+  // CameraCapture) so staff can snap several in a row; we append via photosRef,
+  // not the render-time `photos`, so rapid back-to-back shots don't overwrite
+  // each other while their uploads are in flight.
   async function handleCapture(file) {
-    setCameraOpen(false);
     setPhotoError(null);
     setUploading(true);
     try {
       const small = await downscaleImage(file);
       const { id } = await uploadPhoto(small, token);
-      onChange(item.id, { photos: [...photos, { id, url: URL.createObjectURL(small) }] });
+      const next = [...photosRef.current, { id, url: URL.createObjectURL(small) }];
+      photosRef.current = next;
+      onChange(item.id, { photos: next });
     } catch (err) {
-      setPhotoError(err.message || 'Upload failed');
+      setPhotoError('A photo couldn’t be added — try again.');
     } finally {
       setUploading(false);
     }
   }
 
   function removePhoto(id) {
-    onChange(item.id, { photos: photos.filter((p) => p.id !== id) });
+    const next = photosRef.current.filter((p) => p.id !== id);
+    photosRef.current = next;
+    onChange(item.id, { photos: next });
   }
 
   return (
@@ -130,10 +144,9 @@ export default function ChecklistItem({ item, value, onChange }) {
               type="button"
               className={`add-photo ${uploading ? 'add-photo--busy' : ''}`}
               onClick={() => setCameraOpen(true)}
-              disabled={uploading}
             >
               <span>{uploading ? '…' : '📷'}</span>
-              {uploading ? 'Adding' : 'Camera'}
+              {uploading ? 'Saving' : photos.length ? 'Add photo' : 'Camera'}
             </button>
           </div>
           {photoError && <p className="checklist-hint">{photoError}</p>}

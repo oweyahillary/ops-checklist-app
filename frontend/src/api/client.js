@@ -10,6 +10,8 @@
 // (Express serves the built frontend on Render). In local dev, Vite proxies
 // '/api' to the backend on :4000 (see vite.config.js). Override with
 // VITE_API_BASE_URL only if the API lives on a different host.
+import { reportUnauthorized } from './session';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /**
@@ -38,6 +40,11 @@ export async function apiRequest(path, { method = 'GET', body, token } = {}) {
   const data = await res.json().catch(() => null);
 
   if (!res.ok) {
+    // An authenticated request that comes back 401 means the session expired
+    // (or the token is invalid) — bounce the user back to login. The `token`
+    // guard avoids treating a wrong-PIN login (also 401, but tokenless) as an
+    // expired session.
+    if (res.status === 401 && token) reportUnauthorized();
     const err = new Error((data && data.error) || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = data;

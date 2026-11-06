@@ -6,6 +6,8 @@
  * <img src> can't send the Authorization header the endpoint requires.
  */
 
+import { reportUnauthorized } from './session';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 
 /**
@@ -21,6 +23,7 @@ export async function uploadPhoto(file, token) {
     body: form,
   });
   if (!res.ok) {
+    if (res.status === 401) reportUnauthorized();
     let data = {};
     try {
       data = await res.json();
@@ -42,6 +45,7 @@ export async function fetchPhotoUrl(id, token) {
   const res = await fetch(`${BASE_URL}/attachments/${id}`, {
     headers: { Authorization: `Bearer ${token}` },
   });
+  if (res.status === 401) reportUnauthorized();
   if (!res.ok) throw new Error('Could not load photo');
   const blob = await res.blob();
   return URL.createObjectURL(blob);
