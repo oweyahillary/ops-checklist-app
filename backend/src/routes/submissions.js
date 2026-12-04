@@ -20,6 +20,10 @@ const { streamFlaggedReport } = require('../reports/flaggedReportPdf');
 const { notifyIfDayComplete } = require('../services/reportNotifier');
 
 const router = express.Router();
+
+// Express 4 doesn't catch rejected promises: forward them to errorHandler
+// (a 500) instead of crashing the whole process.
+const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 const VALID_SECTIONS = ['opening', 'shift', 'closing'];
 
 /**
@@ -30,14 +34,14 @@ const VALID_SECTIONS = ['opening', 'shift', 'closing'];
  *   Response: 200 [{ id, label, sort_order, expectedAnswer }]
  *             400 if section isn't opening/shift/closing
  */
-router.get('/checklist-items/:section', requireAuth, async (req, res) => {
+router.get('/checklist-items/:section', requireAuth, wrap(async (req, res) => {
   const { section } = req.params;
   if (!VALID_SECTIONS.includes(section)) {
     return res.status(400).json({ error: 'Invalid section' });
   }
   const items = await listItemsBySection(section);
   res.json(items);
-});
+}));
 
 /**
  * POST /api/submissions
@@ -50,7 +54,7 @@ router.get('/checklist-items/:section', requireAuth, async (req, res) => {
  *             400 for invalid section/outlet, missing answers, or an answer
  *                 referencing an item outside the given section
  */
-router.post('/', requireAuth, async (req, res) => {
+router.post('/', requireAuth, wrap(async (req, res) => {
   const { outletId, section, shiftDate, answers } = req.body;
 
   if (!VALID_SECTIONS.includes(section)) {
@@ -89,7 +93,7 @@ router.post('/', requireAuth, async (req, res) => {
     console.error('Submission failed:', err.message);
     return res.status(500).json({ error: 'Could not save the checklist' });
   }
-});
+}));
 
 /**
  * GET /api/submissions/mine/:section/:shiftDate
@@ -99,14 +103,14 @@ router.post('/', requireAuth, async (req, res) => {
  *   Response: 200 submission object (see models/submission.js getSubmission)
  *             404 if nothing submitted yet
  */
-router.get('/mine/:section/:shiftDate', requireAuth, async (req, res) => {
+router.get('/mine/:section/:shiftDate', requireAuth, wrap(async (req, res) => {
   const { section, shiftDate } = req.params;
   const submission = await getSubmission(req.user.outletId, section, shiftDate);
   if (!submission) {
     return res.status(404).json({ error: 'No submission found' });
   }
   res.json(submission);
-});
+}));
 
 /**
  * GET /api/submissions/outlet/:outletId/:section/:shiftDate
@@ -119,14 +123,14 @@ router.get(
   '/outlet/:outletId/:section/:shiftDate',
   requireAuth,
   requireRole('manager', 'admin'),
-  async (req, res) => {
+  wrap(async (req, res) => {
     const { outletId, section, shiftDate } = req.params;
     const submission = await getSubmission(Number(outletId), section, shiftDate);
     if (!submission) {
       return res.status(404).json({ error: 'No submission found' });
     }
     res.json(submission);
-  }
+  })
 );
 
 /**
@@ -138,11 +142,11 @@ router.get(
  *            submitted yet.
  *   Response: 200 [{ outletId, outletName, section, submittedAt, flaggedCount }]
  */
-router.get('/today', requireAuth, requireRole('manager', 'admin'), async (req, res) => {
+router.get('/today', requireAuth, requireRole('manager', 'admin'), wrap(async (req, res) => {
   const shiftDate = req.query.date || new Date().toISOString().slice(0, 10);
   const rows = await listSubmissionsForDate(shiftDate);
   res.json(rows);
-});
+}));
 
 /**
  * GET /api/submissions/flagged
@@ -153,7 +157,7 @@ router.get('/today', requireAuth, requireRole('manager', 'admin'), async (req, r
  *            omit outletId to see everything.
  *   Response: 200 [{ outletName, section, shiftDate, label, comment, submittedAt }]
  */
-router.get('/flagged', requireAuth, requireRole('manager', 'admin'), async (req, res) => {
+router.get('/flagged', requireAuth, requireRole('manager', 'admin'), wrap(async (req, res) => {
   const { outletId, dateFrom, dateTo } = req.query;
   const rows = await listFlaggedAnswers({
     outletId: outletId ? Number(outletId) : undefined,
@@ -161,7 +165,7 @@ router.get('/flagged', requireAuth, requireRole('manager', 'admin'), async (req,
     dateTo,
   });
   res.json(rows);
-});
+}));
 
 /**
  * GET /api/submissions/report.pdf
@@ -170,7 +174,7 @@ router.get('/flagged', requireAuth, requireRole('manager', 'admin'), async (req,
  *            with photo evidence embedded. Manager/admin only.
  *   Response: 200 application/pdf (attachment)
  */
-router.get('/report.pdf', requireAuth, requireRole('manager', 'admin'), async (req, res) => {
+router.get('/report.pdf', requireAuth, requireRole('manager', 'admin'), wrap(async (req, res) => {
   const { outletId, dateFrom, dateTo } = req.query;
   const rows = await listFlaggedAnswers({
     outletId: outletId ? Number(outletId) : undefined,
@@ -183,6 +187,6 @@ router.get('/report.pdf', requireAuth, requireRole('manager', 'admin'), async (r
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', 'attachment; filename="flagged-report.pdf"');
   await streamFlaggedReport(res, { rows, rangeLabel });
-});
+}));
 
 module.exports = router;
