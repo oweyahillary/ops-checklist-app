@@ -1967,3 +1967,184 @@ button {
   font-size: 22px;
   line-height: 1;
 }
+
+/* --- Android edge-to-edge (Android 15+ draws the app under the status and
+   navigation bars). Capacitor injects --safe-area-inset-* (SystemBars
+   insetsHandling 'css'); env() is the browser fallback. Every bar-adjacent
+   surface pads itself so nothing hides under the clock or gesture bar. --- */
+:root {
+  --sa-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --sa-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --sa-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --sa-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+.app-header {
+  padding-top: var(--sa-top);
+  padding-left: var(--sa-left);
+  padding-right: var(--sa-right);
+}
+.app-main {
+  padding-bottom: calc(56px + var(--sa-bottom));
+  padding-left: calc(24px + var(--sa-left));
+  padding-right: calc(24px + var(--sa-right));
+}
+.checklist-rail {
+  top: calc(88px + var(--sa-top));
+}
+.submit-bar {
+  padding-bottom: calc(12px + var(--sa-bottom));
+}
+.drill-overlay {
+  padding-top: calc(40px + var(--sa-top));
+  padding-bottom: calc(40px + var(--sa-bottom));
+}
+.camera-overlay,
+.lightbox,
+.welcome {
+  padding-top: var(--sa-top);
+  padding-bottom: var(--sa-bottom);
+}
+.camera-controls {
+  padding-bottom: calc(24px + var(--sa-bottom));
+}
+.lightbox-close {
+  top: calc(16px + var(--sa-top));
+}
+@media (max-width: 900px) {
+  .app-main {
+    padding-bottom: calc(40px + var(--sa-bottom));
+    padding-left: calc(18px + var(--sa-left));
+    padding-right: calc(18px + var(--sa-right));
+  }
+}
+
+/* Dark strip behind the Android navigation/gesture bar: the system bar icons
+   are light (SystemBars style DARK, to suit the ink header), so they need a
+   dark ground at the bottom too. Zero height in a browser. */
+body::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--sa-bottom);
+  background: var(--ink);
+  z-index: 300;
+  pointer-events: none;
+}
+
+/* --- Welcome (first launch) --- */
+.welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow-y: auto;
+  background:
+    radial-gradient(120% 70% at 50% 0%, #2a2620 0%, var(--ink) 60%);
+  color: var(--paper);
+  display: flex;
+  justify-content: center;
+}
+.welcome-inner {
+  width: 100%;
+  max-width: 420px;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 24px 28px;
+  animation: welcome-rise 600ms ease-out both;
+}
+.hotel-art {
+  width: min(100%, 320px);
+  height: auto;
+  margin-bottom: 18px;
+}
+.welcome-brand {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--ember);
+  margin: 0 0 10px;
+}
+.welcome-tagline {
+  font-size: clamp(30px, 9vw, 40px);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 0 0 14px;
+}
+.welcome-tagline span {
+  color: var(--ember);
+}
+.welcome-sub {
+  font-size: 15px;
+  line-height: 1.5;
+  color: rgba(246, 243, 236, 0.72);
+  margin: 0 0 26px;
+  max-width: 34ch;
+}
+.welcome-btn {
+  width: 100%;
+  max-width: 320px;
+  min-height: 52px;
+  border: none;
+  border-radius: 14px;
+  background: var(--ember);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(229, 98, 45, 0.35);
+}
+.welcome-btn:active {
+  transform: translateY(1px);
+}
+.welcome-foot {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: rgba(246, 243, 236, 0.45);
+  margin: 16px 0 0;
+}
+.hotel-window--twinkle {
+  animation: hotel-twinkle 4.5s ease-in-out infinite;
+}
+.hotel-star {
+  animation: hotel-star 3s ease-in-out infinite;
+}
+.hotel-tick {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: hotel-tick 500ms ease-out forwards;
+}
+@keyframes welcome-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes hotel-twinkle {
+  0%, 70%, 100% { opacity: 1; }
+  80% { opacity: 0.35; }
+}
+@keyframes hotel-star {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 0.9; }
+}
+@keyframes hotel-tick {
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-inner,
+  .hotel-window--twinkle,
+  .hotel-star {
+    animation: none;
+  }
+  .hotel-tick {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}

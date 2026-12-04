@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { IS_LOCAL } from '../config';
 import PinPad from '../components/PinPad';
 import FirstRunSetup from './FirstRunSetup';
+import Welcome from './Welcome';
 
 export default function Login({ onLoggedIn }) {
   const { setSession } = useAuth();
@@ -31,7 +32,8 @@ export default function Login({ onLoggedIn }) {
 
   if (setup === 'checking') return <p className="loading-text">Starting…</p>;
   if (setup === 'error') return <p className="pinpad-error">Couldn’t open the on-device database. Close and reopen the app.</p>;
-  if (setup === 'needed') {
+  if (setup === 'needed') return <Welcome onStart={() => setSetup('form')} />;
+  if (setup === 'form') {
     return (
       <FirstRunSetup
         onDone={(token, user) => {
