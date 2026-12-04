@@ -1,9 +1,12 @@
 /**
  * pages/FirstRunSetup.jsx — shown once, on a fresh install (local mode).
  *
- * There's no server to seed accounts, so the first person to open the app
- * creates the admin login (name + 4-digit PIN) and the first store. Further
- * users and stores are added from the admin tabs as usual.
+ * Two ways in:
+ *   connect    — (default) an admin links the phone to the company server with
+ *                their PIN; all stores, staff and history download and keep
+ *                syncing. Staff then log in with their usual PINs.
+ *   standalone — no server: the first person creates the admin login (name +
+ *                4-digit PIN) and the first store; data stays on this phone.
  *
  * Props:
  *   onDone (fn(token, user)) — called with the new admin's session.
@@ -11,8 +14,10 @@
 
 import { useState } from 'react';
 import { runSetup } from '../api/device';
+import ConnectServer from '../components/ConnectServer';
 
 export default function FirstRunSetup({ onDone }) {
+  const [mode, setMode] = useState('connect');
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -36,6 +41,22 @@ export default function FirstRunSetup({ onDone }) {
   }
 
   const digits = (v) => v.replace(/\D/g, '').slice(0, 4);
+
+  if (mode === 'connect') {
+    return (
+      <div className="login-screen setup-screen">
+        <h1 className="app-title">Connect this phone</h1>
+        <p className="login-hint">
+          Link to your company server to bring in your stores, staff and checklists. The phone keeps working offline
+          and syncs whenever it has signal.
+        </p>
+        <ConnectServer onDone={() => window.location.reload()} />
+        <button type="button" className="link-btn setup-switch" onClick={() => setMode('standalone')}>
+          No server? Set up this phone on its own
+        </button>
+      </div>
+    );
+  }
 
   return (
     <form className="login-screen setup-screen" onSubmit={save}>
@@ -76,6 +97,9 @@ export default function FirstRunSetup({ onDone }) {
       {error && <p className="pinpad-error">{error}</p>}
       <button className="submit-btn" type="submit" disabled={saving || !name.trim() || !storeName.trim()}>
         {saving ? 'Setting up…' : 'Create admin & start'}
+      </button>
+      <button type="button" className="link-btn setup-switch" onClick={() => setMode('connect')} disabled={saving}>
+        Connect to a server instead
       </button>
     </form>
   );

@@ -21,7 +21,10 @@ let localRouter = null;
 async function local(method, path, { body, token } = {}) {
   if (!localRouter) localRouter = await import('../local/router.js');
   try {
-    return await localRouter.localRequest(method, path, { body, token });
+    const out = await localRouter.localRequest(method, path, { body, token });
+    // A change on this phone: send it to the server soon (if linked).
+    if (method !== 'GET') import('../local/sync.js').then((m) => m.scheduleSync()).catch(() => {});
+    return out;
   } catch (err) {
     if (err.status === 401 && token) reportUnauthorized();
     throw err;

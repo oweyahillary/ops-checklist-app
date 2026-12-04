@@ -28,6 +28,8 @@ function requireAuth(req, res, next) {
 
   try {
     const payload = jwt.verify(token, JWT_SECRET);
+    // A linked phone's sync token (routes/sync.js) is not a user login.
+    if (payload.device) throw new Error('device token');
     req.user = payload; // { id, outletId, role }
     next();
   } catch (err) {

@@ -8,6 +8,7 @@ import { Capacitor } from '@capacitor/core';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
+import { IS_LOCAL } from './config';
 import './styles.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -25,3 +26,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
 if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
   navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
+
+// Android app: keep the on-phone database in step with the server, if linked.
+if (IS_LOCAL) import('./local/sync.js').then((m) => m.startAutoSync()).catch(() => {});

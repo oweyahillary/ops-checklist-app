@@ -25,6 +25,7 @@ const checklistAdminRoutes = require('./routes/checklistAdmin');
 const usersRoutes = require('./routes/users');
 const outletsRoutes = require('./routes/outlets');
 const settingsRoutes = require('./routes/settings');
+const syncRoutes = require('./routes/sync');
 const { errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -37,7 +38,12 @@ const allowedOrigins = (process.env.CORS_ORIGIN || '')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
-app.use(cors(allowedOrigins.length ? { origin: allowedOrigins } : undefined));
+// The Android app (Capacitor WebView) calls /api/sync from these origins.
+const appOrigins = ['https://localhost', 'capacitor://localhost', 'http://localhost'];
+app.use(cors(allowedOrigins.length ? { origin: [...allowedOrigins, ...appOrigins] } : undefined));
+// Sync pushes carry photos, so it gets a bigger body limit — mounted before the
+// default 100 kB JSON parser below.
+app.use('/api/sync', express.json({ limit: '25mb' }), syncRoutes);
 app.use(express.json());
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));

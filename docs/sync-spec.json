@@ -1,0 +1,50 @@
+{
+  "_comment": "Phone <-> server sync: which tables and columns travel, in parent-before-child order. Rows are matched by `uuid`; integer ids never leave a database (foreign keys travel as the parent's uuid, named by `as`). `ts` columns travel as UTC text, `dates` as YYYY-MM-DD. Used by backend/src/routes/sync.js and frontend/src/local/sync.js — change both sides together.",
+  "tables": [
+    { "table": "outlets", "cols": ["name", "active", "manager_email"], "ts": ["created_at"], "dates": [], "fks": [] },
+    {
+      "table": "users",
+      "cols": ["name", "role", "email", "pin_hash", "active"],
+      "ts": ["created_at"],
+      "dates": [],
+      "fks": [{ "col": "outlet_id", "as": "outlet_uuid", "ref": "outlets", "required": false }]
+    },
+    {
+      "table": "checklist_items",
+      "cols": ["section", "label", "sort_order", "expected_answer", "category", "requires_evidence", "active"],
+      "ts": [],
+      "dates": [],
+      "fks": []
+    },
+    {
+      "table": "submissions",
+      "cols": ["section"],
+      "ts": ["submitted_at"],
+      "dates": ["shift_date"],
+      "fks": [
+        { "col": "outlet_id", "as": "outlet_uuid", "ref": "outlets", "required": true },
+        { "col": "submitted_by", "as": "submitted_by_uuid", "ref": "users", "required": true }
+      ]
+    },
+    {
+      "table": "submission_answers",
+      "cols": ["answer", "comment", "flagged"],
+      "ts": [],
+      "dates": [],
+      "fks": [
+        { "col": "submission_id", "as": "submission_uuid", "ref": "submissions", "required": true },
+        { "col": "checklist_item_id", "as": "checklist_item_uuid", "ref": "checklist_items", "required": true }
+      ]
+    },
+    {
+      "table": "attachments",
+      "cols": ["mime_type", "byte_size"],
+      "ts": ["created_at"],
+      "dates": [],
+      "fks": [
+        { "col": "submission_answer_id", "as": "answer_uuid", "ref": "submission_answers", "required": true },
+        { "col": "uploaded_by", "as": "uploaded_by_uuid", "ref": "users", "required": false }
+      ]
+    }
+  ]
+}

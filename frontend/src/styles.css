@@ -2148,3 +2148,41 @@ body::after {
     stroke-dashoffset: 0;
   }
 }
+
+/* --- server sync (ConnectServer, Sync tab) --------------------------------- */
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--ember);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.link-btn:disabled { color: var(--muted); cursor: default; }
+.setup-switch {
+  display: block;
+  margin: 18px auto 0;
+  font-size: 14px;
+}
+.connect-server {
+  width: 100%;
+  margin-top: 12px;
+  text-align: left;
+}
+.connect-server-url {
+  margin: -4px 0 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.sync-card { flex-wrap: wrap; gap: 10px; }
+.sync-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 2px;
+  vertical-align: 1px;
+}
+.sync-dot--ok { background: var(--yes); }
+.sync-dot--err { background: var(--no); }

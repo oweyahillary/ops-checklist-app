@@ -3,8 +3,8 @@
  *
  * Mirrors backend/src/models/attachment.js, but bytes go to a file on the
  * phone (storage='file', object_key = path — see local/photos.js) instead of
- * Postgres/R2. Rows synced from a server later may carry storage='db'/'r2';
- * this model only reads 'file' rows (and inline 'db' bytes) itself.
+ * Postgres/R2. Photos synced from the server arrive as storage='remote' and
+ * are downloaded the first time they're viewed (local/sync.js), then kept as files.
  */
 
 import { getPool } from '../db.js';
@@ -25,14 +25,17 @@ async function createAttachment({ blob, mimeType, uploadedBy }) {
 /** getAttachment(id) -> { mimeType, byteSize, data: Uint8Array } | null */
 async function getAttachment(id) {
   const { rows } = await getPool().query(
-    'SELECT mime_type, byte_size, storage, object_key, data FROM attachments WHERE id = $1',
+    'SELECT uuid, mime_type, byte_size, storage, object_key, data FROM attachments WHERE id = $1',
     [id]
   );
   const row = rows[0];
   if (!row) return null;
   let data = null;
   if (row.storage === 'file') data = await readPhoto(row.object_key);
-  else if (row.data) data = row.data;
+  else if (row.storage === 'remote') {
+    const { fetchRemotePhoto } = await import('../sync.js');
+    data = await fetchRemotePhoto(row.uuid);
+  } else if (row.data) data = row.data;
   if (!data) return null;
   return { mimeType: row.mime_type, byteSize: row.byte_size, data };
 }

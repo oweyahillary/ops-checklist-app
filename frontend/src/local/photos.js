@@ -49,6 +49,22 @@ export async function readPhoto(key) {
   return new Uint8Array(await data.arrayBuffer());
 }
 
+/** deleteAllPhotos() — best effort; used when a phone is (re)linked to a server. */
+export async function deleteAllPhotos() {
+  try {
+    await Filesystem.rmdir({ path: ROOT, directory: Directory.Data, recursive: true });
+  } catch {
+    /* nothing there */
+  }
+}
+
+/** bytesToBase64(Uint8Array) -> string */
+export function bytesToBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
 /** deletePhoto(key) — best effort. */
 export async function deletePhoto(key) {
   try {

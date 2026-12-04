@@ -28,8 +28,8 @@ const ADMIN_TABS = [
   { key: 'checklist', label: 'Checklist' },
   { key: 'users', label: 'Users' },
   { key: 'managestores', label: 'Manage Stores' },
-  // On-device data needs backing up; a server deployment doesn't.
-  ...(IS_LOCAL ? [{ key: 'backup', label: 'Backup' }] : []),
+  // Android app: server sync + on-device backups.
+  ...(IS_LOCAL ? [{ key: 'backup', label: 'Sync' }] : []),
 ];
 
 export default function App() {

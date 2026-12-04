@@ -17,3 +17,7 @@ export const DATA_MODE =
   explicit === 'local' || explicit === 'remote' ? explicit : import.meta.env.MODE === 'android' ? 'local' : 'remote';
 export const IS_LOCAL = DATA_MODE === 'local';
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+
+// Local mode can sync with a server (local/sync.js). This is the address
+// suggested when an admin connects a phone; they can type another.
+export const SYNC_SERVER_URL = import.meta.env.VITE_SYNC_SERVER_URL || 'https://ops-checklist-app-22oc.onrender.com';

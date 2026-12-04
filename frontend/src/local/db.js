@@ -41,6 +41,42 @@ const LOCAL_MIGRATIONS = [
               CREATE UNIQUE INDEX IF NOT EXISTS ${t}_uuid_key ON ${t}(uuid);`
     ).join('\n'),
   },
+  // v3: change tracking for the server sync (local/sync.js).
+  //   dirty_seq — set from local_change_seq on every local insert/update; NULL
+  //               once the server has that version. The sync engine marks a
+  //               row clean only if dirty_seq hasn't moved since it was sent.
+  //   sync_outbox_deleted — local hard deletes waiting to be sent.
+  // Changes the sync engine itself applies run with `SET LOCAL ops.syncing =
+  // 'on'`, so they don't count as local edits.
+  {
+    version: 3,
+    sql:
+      `CREATE SEQUENCE IF NOT EXISTS local_change_seq;
+       CREATE TABLE IF NOT EXISTS sync_outbox_deleted (id SERIAL PRIMARY KEY, tbl TEXT NOT NULL, uuid UUID NOT NULL);
+       CREATE OR REPLACE FUNCTION local_mark_dirty() RETURNS trigger AS $fn$
+       BEGIN
+         IF coalesce(current_setting('ops.syncing', true), '') = 'on' THEN
+           NEW.dirty_seq := NULL;
+         ELSE
+           NEW.dirty_seq := nextval('local_change_seq');
+         END IF;
+         RETURN NEW;
+       END $fn$ LANGUAGE plpgsql;
+       CREATE OR REPLACE FUNCTION local_record_delete() RETURNS trigger AS $fn$
+       BEGIN
+         IF coalesce(current_setting('ops.syncing', true), '') <> 'on' THEN
+           INSERT INTO sync_outbox_deleted (tbl, uuid) VALUES (TG_TABLE_NAME, OLD.uuid);
+         END IF;
+         RETURN OLD;
+       END $fn$ LANGUAGE plpgsql;
+       ALTER TABLE app_settings ADD COLUMN IF NOT EXISTS dirty_seq BIGINT DEFAULT nextval('local_change_seq');
+       CREATE TRIGGER local_dirty BEFORE INSERT OR UPDATE ON app_settings FOR EACH ROW EXECUTE FUNCTION local_mark_dirty();\n` +
+      SYNC_TABLES.map(
+        (t) => `ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS dirty_seq BIGINT DEFAULT nextval('local_change_seq');
+                CREATE TRIGGER local_dirty BEFORE INSERT OR UPDATE ON ${t} FOR EACH ROW EXECUTE FUNCTION local_mark_dirty();
+                CREATE TRIGGER local_deleted AFTER DELETE ON ${t} FOR EACH ROW EXECUTE FUNCTION local_record_delete();`
+      ).join('\n'),
+  },
 ];
 
 let dbPromise = null;
@@ -128,6 +164,27 @@ const pool = {
 
 export function getPool() {
   return pool;
+}
+
+/**
+ * withSyncTx(fn) — run fn(client) in one transaction flagged as the sync
+ * engine's own writes (not local edits; see migration v3). Holds the database
+ * exclusively, so never wait on the network inside fn.
+ */
+export async function withSyncTx(fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query("SET LOCAL ops.syncing = 'on'");
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw e;
+  } finally {
+    client.release();
+  }
 }
 
 // --- backup / restore ---------------------------------------------------------
