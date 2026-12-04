@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- OPS Checklist app icon (adaptive-icon foreground, 108x108; keep art inside the
+       central 66-unit circle). Same palette and hotel as the welcome screen.
+       Rendered to PNGs by the icon script — see README "App icon". -->
+  <!-- glow -->
+  <circle cx="54" cy="56" r="30" fill="#e5622d" opacity="0.14"/>
+  <!-- rooftop sign -->
+  <rect x="39" y="25" width="30" height="11" rx="2.5" fill="#1b1a17" stroke="#e5622d" stroke-width="1.6"/>
+  <text x="54" y="33.6" text-anchor="middle" font-family="Consolas, 'Courier New', monospace" font-size="8.4" font-weight="700" letter-spacing="1.2" fill="#e5622d">OPS</text>
+  <!-- tower -->
+  <rect x="37" y="38" width="34" height="42" rx="2" fill="#3a3731"/>
+  <rect x="35" y="36" width="38" height="4" rx="1.5" fill="#4a463e"/>
+  <!-- windows: 3 x 3 -->
+  <g fill="#f4c76a">
+    <rect x="41" y="44" width="7" height="6" rx="1"/>
+    <rect x="58.5" y="44" width="7" height="6" rx="1"/>
+    <rect x="50" y="53" width="7" height="6" rx="1"/>
+    <rect x="41" y="62" width="7" height="6" rx="1"/>
+  </g>
+  <g fill="#5a554c">
+    <rect x="50" y="44" width="7" height="6" rx="1"/>
+    <rect x="41" y="53" width="7" height="6" rx="1"/>
+    <rect x="58.5" y="53" width="7" height="6" rx="1"/>
+    <rect x="50" y="62" width="7" height="6" rx="1"/>
+    <rect x="58.5" y="62" width="7" height="6" rx="1"/>
+  </g>
+  <!-- awning + door -->
+  <path d="M44 71 h20 l3 4 h-26 z" fill="#e5622d"/>
+  <rect x="49" y="75" width="10" height="5" fill="#f4c76a" opacity="0.7"/>
+  <!-- ground -->
+  <rect x="30" y="79.5" width="48" height="2" rx="1" fill="#4a463e"/>
+  <!-- tick badge -->
+  <circle cx="69" cy="70" r="10" fill="#1e8a5b" stroke="#1b1a17" stroke-width="2"/>
+  <path d="M64.2 70.4 l3.2 3.2 l6.4 -7" fill="none" stroke="#f6f3ec" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

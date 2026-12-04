@@ -1,23 +1,21 @@
 /**
  * pages/FirstRunSetup.jsx — shown once, on a fresh install (local mode).
  *
- * Two ways in:
- *   connect    — (default) an admin links the phone to the company server with
- *                their PIN; all stores, staff and history download and keep
- *                syncing. Staff then log in with their usual PINs.
- *   standalone — no server: the first person creates the admin login (name +
- *                4-digit PIN) and the first store; data stays on this phone.
+ * Only used when the phone couldn't link to the hotel's server (no server,
+ * or no connection on first launch — see Login.jsx). The first person
+ * creates the admin login (name + 4-digit PIN) and the first outlet; data then
+ * lives on this phone only. An admin can still connect it to a server later
+ * from the Sync tab.
  *
  * Props:
  *   onDone (fn(token, user)) — called with the new admin's session.
+ *   onBack (fn())            — optional: back to the connection screen.
  */
 
 import { useState } from 'react';
 import { runSetup } from '../api/device';
-import ConnectServer from '../components/ConnectServer';
 
-export default function FirstRunSetup({ onDone }) {
-  const [mode, setMode] = useState('connect');
+export default function FirstRunSetup({ onDone, onBack }) {
   const [name, setName] = useState('');
   const [pin, setPin] = useState('');
   const [pin2, setPin2] = useState('');
@@ -42,26 +40,10 @@ export default function FirstRunSetup({ onDone }) {
 
   const digits = (v) => v.replace(/\D/g, '').slice(0, 4);
 
-  if (mode === 'connect') {
-    return (
-      <div className="login-screen setup-screen">
-        <h1 className="app-title">Connect this phone</h1>
-        <p className="login-hint">
-          Link to your company server to bring in your stores, staff and checklists. The phone keeps working offline
-          and syncs whenever it has signal.
-        </p>
-        <ConnectServer onDone={() => window.location.reload()} />
-        <button type="button" className="link-btn setup-switch" onClick={() => setMode('standalone')}>
-          No server? Set up this phone on its own
-        </button>
-      </div>
-    );
-  }
-
   return (
     <form className="login-screen setup-screen" onSubmit={save}>
-      <h1 className="app-title">Welcome</h1>
-      <p className="login-hint">Set up this device. You’ll be the admin — you can add staff and more stores afterwards.</p>
+      <h1 className="app-title">Set up your hotel</h1>
+      <p className="login-hint">You’ll be the admin on this phone. You can add staff and more outlets afterwards.</p>
 
       <label className="field">
         <span className="field-l">Your name</span>
@@ -90,7 +72,7 @@ export default function FirstRunSetup({ onDone }) {
         />
       </label>
       <label className="field">
-        <span className="field-l">First store name</span>
+        <span className="field-l">First outlet name</span>
         <input className="field-input" value={storeName} onChange={(e) => setStoreName(e.target.value)} />
       </label>
 
@@ -98,9 +80,11 @@ export default function FirstRunSetup({ onDone }) {
       <button className="submit-btn" type="submit" disabled={saving || !name.trim() || !storeName.trim()}>
         {saving ? 'Setting up…' : 'Create admin & start'}
       </button>
-      <button type="button" className="link-btn setup-switch" onClick={() => setMode('connect')} disabled={saving}>
-        Connect to a server instead
-      </button>
+      {onBack && (
+        <button type="button" className="link-btn setup-switch" onClick={onBack} disabled={saving}>
+          Back
+        </button>
+      )}
     </form>
   );
 }

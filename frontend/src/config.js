@@ -21,3 +21,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
 // Local mode can sync with a server (local/sync.js). This is the address
 // suggested when an admin connects a phone; they can type another.
 export const SYNC_SERVER_URL = import.meta.env.VITE_SYNC_SERVER_URL || 'https://ops-checklist-app-22oc.onrender.com';
+
+// Built into the Android app (frontend/.env.android.local, never committed) so
+// a fresh install links itself to SYNC_SERVER_URL with no PIN. Empty = no auto-link.
+export const SYNC_ENROLL_KEY = import.meta.env.VITE_SYNC_ENROLL_KEY || '';

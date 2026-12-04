@@ -8,7 +8,8 @@
  * Change tracking is done in SQL (docs/migrations/2026-12-04_sync.sql): every
  * insert/update stamps sync_seq, every delete writes a tombstone.
  *
- *   POST /api/sync/register   admin JWT -> { deviceToken }   (once per phone)
+ *   POST /api/sync/enroll     { key } -> { deviceToken }  (app's first launch, no PIN)
+ *   POST /api/sync/register   admin JWT -> { deviceToken }   (relink from the Sync tab)
  *   GET  /api/sync/pull?since=N             device token -> changes after N
  *   POST /api/sync/push       { rows, deleted } device token -> { conflicts }
  *   GET  /api/sync/photo/:uuid               device token -> image bytes
@@ -19,6 +20,7 @@
  * is rejected as 'duplicate' and the phone takes the server's.
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { getPool } = require('../config/db');
@@ -50,12 +52,35 @@ function requireDevice(req, res, next) {
   }
 }
 
-router.post('/register', requireAuth, requireRole('admin'), (req, res) => {
+function deviceTokenFor(req, linkedBy) {
   const deviceName = String((req.body && req.body.deviceName) || 'Android phone').slice(0, 80);
-  const deviceToken = jwt.sign({ device: true, deviceName, linkedBy: req.user.id }, JWT_SECRET, {
-    expiresIn: DEVICE_TOKEN_EXPIRY,
-  });
-  res.json({ deviceToken });
+  return jwt.sign({ device: true, deviceName, linkedBy }, JWT_SECRET, { expiresIn: DEVICE_TOKEN_EXPIRY });
+}
+
+router.post('/register', requireAuth, requireRole('admin'), (req, res) => {
+  res.json({ deviceToken: deviceTokenFor(req, req.user.id) });
+});
+
+/**
+ * POST /api/sync/enroll  { key, deviceName } -> { deviceToken }
+ * How the Android app links itself on first launch, with no PIN: the APK is
+ * built with an enrolment key (frontend/.env.android.local, never committed).
+ * Only its SHA-256 lives here, so the repo holds nothing secret. To revoke
+ * every copy of the app: build with a new key and set SYNC_ENROLL_KEY_SHA256
+ * on the server to the new hash (already-linked phones also need JWT_SECRET
+ * rotated). Anyone with the APK can enrol, so keep the APK in-house.
+ */
+const ENROLL_KEY_SHA256 =
+  process.env.SYNC_ENROLL_KEY_SHA256 || '97c17fc07b930651eb3f8827f35d302b5b1a62b2d9a5008a70ec472dc2bbfcab';
+
+router.post('/enroll', (req, res) => {
+  const key = String((req.body && req.body.key) || '');
+  const got = crypto.createHash('sha256').update(key).digest();
+  const want = Buffer.from(ENROLL_KEY_SHA256, 'hex');
+  if (!key || got.length !== want.length || !crypto.timingSafeEqual(got, want)) {
+    return res.status(403).json({ error: 'This app build isn’t allowed to connect to this server.' });
+  }
+  res.json({ deviceToken: deviceTokenFor(req, null) });
 });
 
 // --- pull -----------------------------------------------------------------------

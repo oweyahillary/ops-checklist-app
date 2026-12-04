@@ -2,8 +2,9 @@
  * local/sync.js — keeps this phone's database in step with the server.
  *
  * The phone always works from its own database (offline-first). When it's
- * linked to a server (an admin connects it once, from first-run setup or the
- * Sync tab), this engine:
+ * linked to a server (automatically on first launch — autoLink(), using the
+ * enrolment key built into the app — or by an admin's PIN from the Sync tab),
+ * this engine:
  *   push — sends rows changed on the phone (dirty_seq set, see db.js v3) plus
  *          local deletions, then marks them clean;
  *   pull — fetches everything changed on the server since the last pull
@@ -24,6 +25,7 @@
 import spec from '../../../docs/sync-spec.json';
 import { getPool, withSyncTx } from './db.js';
 import { readPhoto, savePhoto, deleteAllPhotos, bytesToBase64 } from './photos.js';
+import { SYNC_SERVER_URL, SYNC_ENROLL_KEY } from '../config';
 
 const SPEC = spec.tables;
 const TABLES = SPEC.map((s) => s.table);
@@ -444,7 +446,27 @@ export async function linkDevice({ serverUrl, pin, deviceName = 'Android phone' 
     token: login.token,
     body: { deviceName },
   });
+  const result = await linkWithToken(base, deviceToken);
+  return { ...result, adminName: login.user.name };
+}
 
+/**
+ * autoLink() — first launch: link to the built-in server with the app's
+ * enrolment key (no PIN) and download everything. Throws if the server can't
+ * be reached (the caller then offers a standalone setup).
+ */
+export async function autoLink({ deviceName = 'Android phone' } = {}) {
+  if (!SYNC_ENROLL_KEY) throw new Error('This build has no server link.');
+  const base = normalizeServerUrl(SYNC_SERVER_URL);
+  const { deviceToken } = await http(base, '/sync/enroll', {
+    method: 'POST',
+    body: { key: SYNC_ENROLL_KEY, deviceName },
+  });
+  return linkWithToken(base, deviceToken);
+}
+
+/** Replace this phone's data with the server's. On failure the phone is left unlinked and empty-handed rather than half-filled. */
+async function linkWithToken(base, deviceToken) {
   await withSyncTx(async (client) => {
     await client.query(`TRUNCATE ${TABLES.join(', ')}, app_settings, sync_outbox_deleted RESTART IDENTITY CASCADE`);
     await setMeta(client, META.url, base);
@@ -455,12 +477,20 @@ export async function linkDevice({ serverUrl, pin, deviceName = 'Android phone' 
   await deleteAllPhotos();
 
   const result = { pushed: 0, pulled: 0, duplicates: 0, failed: 0 };
-  await pull(base, deviceToken, result);
+  try {
+    await pull(base, deviceToken, result);
+  } catch (e) {
+    await withSyncTx(async (client) => {
+      await client.query(`TRUNCATE ${TABLES.join(', ')}, app_settings, sync_outbox_deleted RESTART IDENTITY CASCADE`);
+      for (const k of Object.values(META)) await setMeta(client, k, null);
+    });
+    throw e;
+  }
   await withSyncTx((client) => setMeta(client, META.last, new Date().toISOString()));
   state.lastError = null;
   state.lastResult = result;
   emit();
-  return { ...result, adminName: login.user.name };
+  return result;
 }
 
 /** unlinkDevice() — stop syncing. The data on this phone stays. */

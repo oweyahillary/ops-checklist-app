@@ -46,6 +46,11 @@ export async function linkDevice(args) {
   return (await sync()).linkDevice(args);
 }
 
+/** autoLink() — first launch: link to the built-in server (no PIN) and download its data. */
+export async function autoLink() {
+  return (await sync()).autoLink();
+}
+
 /** unlinkDevice() — stop syncing; data on the phone stays. */
 export async function unlinkDevice() {
   return (await sync()).unlinkDevice();
