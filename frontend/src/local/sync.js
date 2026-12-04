@@ -266,9 +266,84 @@ async function upsertPulled(client, s, row, ids) {
   return true;
 }
 
+/** Column -> SQL type, per table (read once from the local schema). */
+const colTypes = new Map();
+async function typesOf(client, table) {
+  if (!colTypes.has(table)) {
+    const { rows } = await client.query(
+      `SELECT column_name, data_type FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`,
+      [table]
+    );
+    colTypes.set(table, Object.fromEntries(rows.map((r) => [r.column_name, r.data_type])));
+  }
+  return colTypes.get(table);
+}
+
+/**
+ * bulkUpsert(client, s, rows) -> rows not applied (their parent isn't here yet)
+ * One INSERT … SELECT per table for a whole page of pulled rows: a first sync
+ * of a few hundred checklists takes a second instead of minutes on a phone.
+ * Throws on a bad row — the caller then falls back to row-by-row.
+ */
+async function bulkUpsert(client, s, rows) {
+  const types = await typesOf(client, s.table);
+  const val = (c) => `(e->>'${c}')::${types[c]}`;
+  const names = ['uuid'];
+  const exprs = [`(e->>'uuid')::uuid`];
+  for (const c of s.cols) names.push(c), exprs.push(val(c));
+  for (const c of s.ts) names.push(c), exprs.push(fromUtc(`(e->>'${c}')`));
+  for (const c of s.dates) names.push(c), exprs.push(`(e->>'${c}')::date`);
+  const joins = [];
+  const where = [];
+  s.fks.forEach((fk, i) => {
+    names.push(fk.col);
+    exprs.push(`p${i}.id`);
+    joins.push(`LEFT JOIN ${fk.ref} p${i} ON p${i}.uuid = (e->>'${fk.as}')::uuid`);
+    // A parent that's named but not here yet → hold the row back (deferred).
+    where.push(fk.required ? `p${i}.id IS NOT NULL` : `(e->>'${fk.as}' IS NULL OR p${i}.id IS NOT NULL)`);
+  });
+  if (s.table === 'attachments') names.push('storage'), exprs.push(`'remote'`); // bytes fetched on first view
+  const from = `FROM jsonb_array_elements($1::jsonb) e ${joins.join(' ')} ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`;
+  const json = JSON.stringify(rows);
+
+  if (s.table === 'submissions') {
+    // The server's checklist wins over a different local one for the same slot.
+    await client.query(
+      `DELETE FROM submissions x USING (SELECT ${exprs.join(', ')} ${from}) AS n(${names.join(', ')})
+       WHERE x.outlet_id = n.outlet_id AND x.section = n.section AND x.shift_date = n.shift_date AND x.uuid <> n.uuid`,
+      [json]
+    );
+  }
+  const updates = names.filter((n) => n !== 'uuid' && n !== 'storage').map((n) => `${n} = EXCLUDED.${n}`);
+  await client.query(
+    `INSERT INTO ${s.table} AS t (${names.join(', ')}) SELECT ${exprs.join(', ')} ${from}
+     ON CONFLICT (uuid) DO UPDATE SET ${updates.join(', ')} WHERE t.dirty_seq IS NULL`,
+    [json]
+  );
+  const { rows: missing } = await client.query(
+    `SELECT u::text AS uuid FROM unnest($1::uuid[]) u WHERE NOT EXISTS (SELECT 1 FROM ${s.table} WHERE uuid = u)`,
+    [rows.map((r) => r.uuid)]
+  );
+  const held = new Set(missing.map((m) => m.uuid));
+  return rows.filter((r) => held.has(r.uuid));
+}
+
 async function applyPulled(client, data, deferred, ids, result) {
   for (const s of SPEC) {
-    for (const row of data.rows[s.table] || []) {
+    const list = data.rows[s.table] || [];
+    if (!list.length) continue;
+    await client.query('SAVEPOINT bulk');
+    try {
+      const held = await bulkUpsert(client, s, list);
+      await client.query('RELEASE SAVEPOINT bulk');
+      result.pulled += list.length - held.length;
+      for (const row of held) deferred.push([s, row]);
+      continue;
+    } catch (e) {
+      await client.query('ROLLBACK TO SAVEPOINT bulk');
+      console.warn(`[sync] bulk ${s.table} failed, going row by row:`, e.message);
+    }
+    for (const row of list) {
       await client.query('SAVEPOINT r');
       try {
         if (await upsertPulled(client, s, row, ids)) result.pulled++;
@@ -289,7 +364,11 @@ async function applyPulled(client, data, deferred, ids, result) {
     );
     result.pulled++;
   }
-  for (const d of data.deleted || []) {
+  if ((data.deleted || []).length > 0) await applyDeletes(client, data.deleted);
+}
+
+async function applyDeletes(client, deleted) {
+  for (const d of deleted) {
     if (!TABLES.includes(d.tbl)) continue;
     await client.query('SAVEPOINT r');
     try {
@@ -315,10 +394,12 @@ async function pull(base, token, result) {
   if (deferred.length) {
     // Children that arrived before their parent (a later page) — try once more.
     await withSyncTx(async (client) => {
-      const ids = new Map();
-      for (const [s, row] of deferred) {
-        if (await upsertPulled(client, s, row, ids)) result.pulled++;
-        else result.failed++;
+      for (const s of SPEC) {
+        const rows = deferred.filter(([t]) => t === s).map(([, r]) => r);
+        if (!rows.length) continue;
+        const held = await bulkUpsert(client, s, rows);
+        result.pulled += rows.length - held.length;
+        result.failed += held.length;
       }
     });
   }
