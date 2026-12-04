@@ -477,12 +477,30 @@ lives on the phone**: no server, no database bill, works offline.
   secret on a phone. Anyone holding the unlocked phone can read the data.
 - No report email on the phone (no mail server); share PDFs instead.
 
-**Ready for a server later (e.g. Azure).** Migration v2 gives every synced table a
-device-generated `uuid` + `synced_at` (NULL = not yet uploaded), so a future sync
-can push rows from many phones into one Azure Database for PostgreSQL without id
-clashes, and upload `storage='file'` photos to Blob Storage. The `backend/` code
-is untouched and deployable; build the app with `VITE_DATA_MODE=remote` and
-`VITE_API_BASE_URL=https://<api>/api` to point it at a server instead.
+**Sync with the server (phone-first).** The phone always works from its own
+database; once linked it syncs with the backend (today Render + Supabase), which
+is the hub shared by every phone and the website.
+- Link: first-run setup defaults to **Connect this phone** (admin's server PIN →
+  `POST /api/sync/register` → long-lived device token, refused by the normal API).
+  Linking **replaces** the phone's data with the server's. Standalone setup is
+  still there. Admins see status / Sync now / Disconnect in the **Sync** tab.
+- Server: `docs/migrations/2026-12-04_sync.sql` (apply once per DB) adds `uuid` and
+  a trigger-maintained `sync_seq` to each synced table, plus `sync_tombstones` for
+  deletes; `backend/src/routes/sync.js` serves pull/push/photo. Website edits need
+  no code changes to sync — the triggers catch them.
+- Phone: local migration v3 adds `dirty_seq` (set by trigger on local edits) and
+  `sync_outbox_deleted`; `src/local/sync.js` pushes, then pulls, on start, every
+  3 min, on resume, when back online and ~1.5 s after any local change.
+- Tables/columns that travel: `docs/sync-spec.json` (both sides read it). Rows match
+  by `uuid`; FKs travel as the parent's uuid; timestamps travel as UTC.
+- Conflicts: last write to reach the server wins (stores, users, items, settings);
+  a phone's unsent edit is never overwritten by a pull. A checklist submitted twice
+  for the same store/section/day keeps the first to reach the server; the phone
+  drops its copy and says so in the Sync tab.
+- Photos: phone photos upload with the checklist; photos from elsewhere download
+  the first time they're viewed, then stay on the phone.
+- Every linked phone holds all stores' data, including staff PIN hashes (that's
+  what makes offline login work).
 
 **Build** (needs JDK 21 + Android SDK 36; `ANDROID_HOME` set):
 ```
