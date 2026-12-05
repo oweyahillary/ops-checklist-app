@@ -89,7 +89,7 @@ export default function ManageStores() {
           <div key={s.id} className={`user-row ${s.active ? '' : 'user-row--off'}`}>
             <div>
               <span className="user-name">{s.name}</span>
-              {!s.active && <span className="tag tag-muted">Removed</span>}
+              {!s.active && <span className="tag tag-muted">Archived</span>}
               {s.inspections > 0 && (
                 <span className="tag tag-muted">{s.inspections} inspection{s.inspections > 1 ? 's' : ''}</span>
               )}
@@ -100,7 +100,7 @@ export default function ManageStores() {
             <div className="manage-item-actions">
               <button className="icon-btn" onClick={() => openEdit(s)}>Edit</button>
               <button className="icon-btn" onClick={() => toggleActive(s)}>
-                {s.active ? 'Remove' : 'Restore'}
+                {s.active ? 'Archive' : 'Restore'}
               </button>
               {s.inspections === 0 && (
                 <button className="icon-btn" style={{ color: '#c1121f' }} onClick={() => removePermanently(s)}>

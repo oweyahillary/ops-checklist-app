@@ -82,7 +82,7 @@ router.delete('/:id', wrap(async (req, res) => {
 
   if (await countOutletSubmissions(id) > 0) {
     return res.status(409).json({
-      error: 'This store has inspection history and can’t be permanently deleted. Remove it instead.',
+      error: 'This store has inspection history and can’t be deleted. Archive it instead — its history is kept.',
     });
   }
 

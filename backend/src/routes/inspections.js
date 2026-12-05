@@ -34,7 +34,8 @@ router.get('/outlets', wrap(async (req, res) => {
 
 router.get('/insights', wrap(async (req, res) => {
   const days = req.query.days ? Number(req.query.days) : null;
-  res.json(await getInsights(days));
+  const outletId = req.query.outletId ? Number(req.query.outletId) : null;
+  res.json(await getInsights(days, outletId));
 }));
 
 router.get('/flags', wrap(async (req, res) => {

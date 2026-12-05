@@ -73,17 +73,25 @@ async function getUserById(userId) {
 }
 
 /**
- * findByPin(pin)
+ * findByPin(pin, preferIds)
  *   Params:  pin (string) — raw PIN entered at login
+ *            preferIds (number[]) — user ids to try first (recent logins)
  *   Returns: Promise<{id, outlet_id, name, role, pin_hash} | null>
  *   Purpose: PIN-only login — the PIN alone identifies the user (no username
  *            step). Checks the PIN against every user's hash and returns the
  *            match. Fine for a handful of users; PINs must be unique. Callers
  *            must strip pin_hash before responding to the client.
  */
-async function findByPin(pin) {
+async function findByPin(pin, preferIds = []) {
   const pool = getPool();
   const { rows } = await pool.query('SELECT id, outlet_id, name, role, pin_hash FROM users WHERE active = TRUE');
+  // Each check is a slow bcrypt compare on a phone: try the people who
+  // usually log in on this device first, so a normal login is one compare.
+  const rank = (u) => {
+    const i = preferIds.indexOf(u.id);
+    return i === -1 ? preferIds.length : i;
+  };
+  rows.sort((a, b) => rank(a) - rank(b));
   for (const u of rows) {
     if (await verifyPin(pin, u.pin_hash)) return u;
   }

@@ -82,6 +82,55 @@ function asJson(value) {
 // [method, pattern, access, handler(ctx)]; access: null = public, 'auth',
 // or an array of roles. First match wins (order mirrors the Express routers).
 
+// Who logs in on this phone, most recent first (login tries them first).
+const RECENT_KEY = 'ops_recent_logins';
+function recentLogins() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(ids) ? ids : [];
+  } catch {
+    return [];
+  }
+}
+function rememberLogin(id) {
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentLogins().filter((x) => x !== id)].slice(0, 12)));
+  } catch {
+    /* ignore */
+  }
+}
+
+// Guessing PINs: after 5 wrong ones in a row, logins pause for 30 s (then
+// 60 s, 120 s… up to 15 min). Kept in localStorage so restarting doesn't reset it.
+const PIN_FAILS_KEY = 'ops_pin_failures';
+function readFails() {
+  try {
+    return JSON.parse(localStorage.getItem(PIN_FAILS_KEY) || 'null') || { n: 0, until: 0 };
+  } catch {
+    return { n: 0, until: 0 };
+  }
+}
+function pinLockoutSeconds() {
+  return Math.max(0, Math.ceil((readFails().until - Date.now()) / 1000));
+}
+function notePinFailure() {
+  const f = readFails();
+  f.n += 1;
+  if (f.n >= 5) f.until = Date.now() + Math.min(15 * 60, 30 * 2 ** (f.n - 5)) * 1000;
+  try {
+    localStorage.setItem(PIN_FAILS_KEY, JSON.stringify(f));
+  } catch {
+    /* ignore */
+  }
+}
+function clearPinFailures() {
+  try {
+    localStorage.removeItem(PIN_FAILS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 const ADMIN = ['admin'];
 const MGR = ['manager', 'admin'];
 
@@ -109,8 +158,15 @@ const routes = [
   ['GET', '/auth/outlets/:outletId/users', null, ({ params }) => listUsersByOutlet(Number(params.outletId))],
   ['POST', '/auth/login', null, async ({ body }) => {
     if (!body.pin) throw fail(400, 'pin is required');
-    const user = await findByPin(String(body.pin));
-    if (!user) throw fail(401, 'Invalid PIN');
+    const wait = pinLockoutSeconds();
+    if (wait > 0) throw fail(429, `Too many wrong PINs — try again in ${wait} s`);
+    const user = await findByPin(String(body.pin), recentLogins());
+    if (!user) {
+      notePinFailure();
+      throw fail(401, 'Invalid PIN');
+    }
+    clearPinFailures();
+    rememberLogin(user.id);
     return { token: makeToken(user), user: { id: user.id, name: user.name, role: user.role, outletId: user.outlet_id } };
   }],
 
@@ -169,7 +225,7 @@ const routes = [
 
   // inspections
   ['GET', '/inspections/outlets', MGR, () => listOutletsSummary()],
-  ['GET', '/inspections/insights', MGR, ({ query }) => getInsights(query.days ? Number(query.days) : null)],
+  ['GET', '/inspections/insights', MGR, ({ query }) => getInsights(query.days ? Number(query.days) : null, query.outletId ? Number(query.outletId) : null)],
   ['GET', '/inspections/flags', MGR, ({ query }) => listFlags(query)],
   ['GET', '/inspections/:outletId/:date/report.pdf', MGR, async ({ params }) => {
     const report = await getInspectionReport(Number(params.outletId), params.date);
@@ -290,7 +346,7 @@ const routes = [
     const id = Number(params.id);
     if (!(await getOutletById(id))) throw fail(404, 'Not found');
     if ((await countOutletSubmissions(id)) > 0) {
-      throw fail(409, 'This store has inspection history and can’t be permanently deleted. Remove it instead.');
+      throw fail(409, 'This store has inspection history and can’t be deleted. Archive it instead — its history is kept.');
     }
     try {
       await deleteOutlet(id);

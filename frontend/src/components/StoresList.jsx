@@ -11,6 +11,7 @@ import { useAuth } from '../context/AuthContext';
 import { fetchStores } from '../api/inspections';
 import { fetchOutlets } from '../api/auth';
 import { scoreClass } from '../utils/ui';
+import Skeleton from './Skeleton';
 
 export default function StoresList({ onSelect }) {
   const { token } = useAuth();
@@ -30,7 +31,7 @@ export default function StoresList({ onSelect }) {
       .finally(() => setLoading(false));
   }, [token]);
 
-  if (loading) return <p className="loading-text">Loading stores…</p>;
+  if (loading) return <Skeleton rows={4} />;
 
   return (
     <div className="stores-grid">

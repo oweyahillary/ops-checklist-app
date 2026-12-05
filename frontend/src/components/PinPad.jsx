@@ -6,6 +6,7 @@
  *   onSubmit (fn(pin: string)) — called once `length` digits are entered
  *   onBack (fn()) — return to staff selection
  *   error (string, optional) — shown above the pad, e.g. "Wrong PIN"
+ *   busy (bool) — the PIN is being checked: dots pulse, keys ignored
  * Purpose: Login step 3. Numeric keypad rather than a text input — faster
  *          to tap on a phone/tablet than opening a keyboard, and avoids
  *          autocomplete/autofill surprises for a PIN field.
@@ -13,11 +14,11 @@
 
 import { useState } from 'react';
 
-export default function PinPad({ length = 4, onSubmit, onBack, error }) {
+export default function PinPad({ length = 4, onSubmit, onBack, error, busy = false }) {
   const [pin, setPin] = useState('');
 
   function pressDigit(d) {
-    if (pin.length >= length) return;
+    if (busy || pin.length >= length) return;
     const next = pin + d;
     setPin(next);
     if (next.length === length) {
@@ -38,9 +39,9 @@ export default function PinPad({ length = 4, onSubmit, onBack, error }) {
 
       {error && <p className="pinpad-error">{error}</p>}
 
-      <div className="pinpad-dots">
+      <div className={`pinpad-dots ${busy ? 'is-busy' : ''}`}>
         {Array.from({ length }).map((_, i) => (
-          <span key={i} className={`pinpad-dot ${i < pin.length ? 'filled' : ''}`} />
+          <span key={i} className={`pinpad-dot ${busy || i < pin.length ? 'filled' : ''}`} />
         ))}
       </div>
 

@@ -1,0 +1,494 @@
+/**
+ * android.css — the Android app's native-style shell and theme.
+ *
+ * The first part styles components only the app (or both, harmlessly) uses:
+ * app bar, bottom navigation, More/Manage screens, splash, skeletons.
+ * The second part, scoped to html.android (set in main.jsx), re-themes the
+ * shared screens: bundled Roboto instead of the web's monospace "ticket"
+ * labels, rounder cards with softer elevation, pill buttons, press states
+ * instead of hover. The website is untouched.
+ */
+
+/* =====================================================================
+   App-only components
+   ===================================================================== */
+
+/* --- top app bar --- */
+.app-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: calc(56px + var(--sa-top));
+  padding: var(--sa-top) calc(8px + var(--sa-right)) 0 calc(16px + var(--sa-left));
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04), 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+.app-bar-icon {
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+}
+.app-bar-icon:active { background: rgba(255, 255, 255, 0.12); }
+.app-bar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-bar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 20px;
+  padding: 8px 12px;
+  background: none;
+  color: rgba(246, 243, 236, 0.85);
+  font-size: 14px;
+  font-weight: 500;
+}
+.app-bar-action:active { background: rgba(255, 255, 255, 0.12); }
+
+/* --- "downloading history" strip under the app bar --- */
+.sync-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--ember-bg);
+  color: #9a3d14;
+  font-size: 13px;
+  font-weight: 500;
+}
+.sync-banner-spinner,
+.spin {
+  animation: connect-spin 0.9s linear infinite;
+}
+.sync-banner-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid rgba(229, 98, 45, 0.3);
+  border-top-color: var(--ember);
+}
+
+/* --- bottom navigation --- */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-around;
+  padding: 8px calc(4px + var(--sa-right)) calc(10px + var(--sa-bottom)) calc(4px + var(--sa-left));
+  background: var(--ink);
+  box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.16);
+}
+.bottom-nav-item {
+  flex: 1;
+  max-width: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: rgba(246, 243, 236, 0.62);
+  font-size: 12px;
+  font-weight: 500;
+}
+.bottom-nav-pill {
+  width: 60px;
+  height: 32px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  transition: background 160ms ease;
+}
+.bottom-nav-item:active .bottom-nav-pill { background: rgba(255, 255, 255, 0.1); }
+.bottom-nav-item.is-on { color: var(--paper); }
+.bottom-nav-item.is-on .bottom-nav-pill {
+  background: rgba(229, 98, 45, 0.24);
+  color: #ff9b70;
+}
+.bottom-nav-label { line-height: 1; }
+
+/* --- segmented tabs (Manage) --- */
+.seg-tabs {
+  display: flex;
+  padding: 4px;
+  margin-bottom: 18px;
+  background: #ece7dc;
+  border-radius: 999px;
+}
+.seg-tab {
+  flex: 1;
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  transition: background 160ms ease, color 160ms ease;
+}
+.seg-tab.is-on {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 3px rgba(27, 26, 23, 0.14);
+}
+
+/* --- More screen: profile + grouped list --- */
+.more-profile {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 2px 8px;
+}
+.more-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ember);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 500;
+}
+.more-name { font-size: 18px; font-weight: 500; }
+.more-role { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.list-heading {
+  margin: 22px 4px 8px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--ember);
+}
+.list-card {
+  background: var(--card);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(27, 26, 23, 0.08);
+}
+.list-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.list-row + .list-row { border-top: 1px solid var(--line); }
+button.list-row:active,
+label.list-row:active { background: rgba(27, 26, 23, 0.06); }
+.list-row:disabled,
+.list-row.is-disabled { opacity: 0.55; }
+.list-row--block { align-items: flex-start; cursor: default; }
+.list-icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #f0ebe1;
+  color: var(--ink);
+}
+.list-icon--ok { background: var(--yes-bg); color: var(--yes); }
+.list-icon--err { background: var(--no-bg); color: var(--no); }
+.list-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.list-title { font-size: 16px; font-weight: 500; }
+.list-sub { font-size: 13px; color: var(--muted); line-height: 1.35; }
+.list-sub--err { color: var(--no); }
+.list-note { margin: 8px 6px 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.list-note--ok { color: var(--yes); }
+.list-note--err { color: var(--no); }
+.tonal-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 20px;
+  padding: 9px 16px;
+  background: var(--ember-bg);
+  color: #b34a1c;
+  font-size: 14px;
+  font-weight: 500;
+}
+.tonal-btn:active { filter: brightness(0.94); }
+.tonal-btn:disabled { opacity: 0.6; }
+.more-foot { margin: 28px 0 8px; text-align: center; font-size: 12px; color: var(--muted); }
+
+/* --- logo + splash --- */
+.app-logo {
+  display: inline-block;
+  flex: none;
+  border-radius: 28%;
+  overflow: hidden;
+  background: var(--ink);
+  box-shadow: 0 6px 18px rgba(27, 26, 23, 0.22);
+}
+.app-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scale(1.38);
+}
+.login-screen--splash {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: var(--ink);
+}
+.login-screen--splash .app-logo { box-shadow: none; }
+.splash-name {
+  margin: 0;
+  color: rgba(246, 243, 236, 0.85);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* --- skeleton placeholders --- */
+.skeleton { display: flex; flex-direction: column; gap: 14px; }
+.skel {
+  border-radius: 14px;
+  background: linear-gradient(90deg, #ebe6db 0%, #f4f0e8 40%, #ebe6db 80%);
+  background-size: 300% 100%;
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+.skel--chips { height: 30px; width: 70%; border-radius: 15px; }
+.skel-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.skel--tile { height: 104px; }
+.skel--chart { height: 220px; }
+.skel--row { height: 56px; }
+.skel--card { height: 84px; }
+@keyframes skel-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: 0 0; }
+}
+
+/* --- screen change --- */
+.view-fade { animation: view-fade 180ms ease-out both; }
+@keyframes view-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-fade, .skel, .spin, .sync-banner-spinner { animation: none; }
+}
+
+/* =====================================================================
+   Android theme for the shared screens
+   ===================================================================== */
+html.android {
+  --font-body: 'Roboto', system-ui, sans-serif;
+  --font-mono: 'Roboto', system-ui, sans-serif;
+  --radius: 16px;
+  --shadow: 0 1px 3px rgba(27, 26, 23, 0.08), 0 1px 2px rgba(27, 26, 23, 0.04);
+}
+html.android body {
+  font-variant-numeric: tabular-nums;
+  overscroll-behavior-y: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.android input,
+html.android textarea,
+html.android select {
+  -webkit-user-select: text;
+  user-select: text;
+  font-family: inherit;
+}
+/* Light status-bar icons need a dark strip on screens without the app bar. */
+html.android body::before {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--sa-top);
+  background: var(--ink);
+  z-index: 300;
+  pointer-events: none;
+}
+
+/* layout */
+html.android .app-main {
+  padding: 16px calc(16px + var(--sa-right)) calc(32px + var(--sa-bottom)) calc(16px + var(--sa-left));
+}
+html.android .has-bottom-nav .app-main {
+  padding-bottom: calc(96px + var(--sa-bottom));
+}
+html.android .checklist-rail { top: calc(64px + var(--sa-top)); }
+
+/* monospace "ticket" labels → quiet Roboto overlines */
+html.android .kpi-l,
+html.android .card-h,
+html.android .store-home-sub,
+html.android .manage-cat-title,
+html.android .welcome-kicker,
+html.android .welcome-brand {
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+html.android .login-hint,
+html.android .store-meta,
+html.android .crumb-current,
+html.android .score-pill,
+html.android .tag {
+  letter-spacing: 0.01em;
+}
+html.android .app-title { letter-spacing: 0.02em; text-transform: none; font-weight: 500; }
+
+/* surfaces */
+html.android .card,
+html.android .kpi,
+html.android .store-card,
+html.android .user-row,
+html.android .manage-item,
+html.android .pinpad-key {
+  border-color: transparent;
+}
+html.android .card,
+html.android .kpi { border-radius: 16px; }
+html.android .store-card { border-radius: 16px; padding: 16px 18px; }
+html.android .store-card:hover { border-color: transparent; }
+html.android .store-card:active { transform: none; background: #f3efe7; }
+html.android .user-row,
+html.android .manage-item { border-radius: 14px; box-shadow: var(--shadow); }
+html.android .dash-heading { font-weight: 500; font-size: 22px; }
+
+/* buttons: pill-shaped, press feedback instead of hover */
+html.android .btn-submit-checklist,
+html.android .submit-btn,
+html.android .welcome-btn {
+  border-radius: 999px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+html.android .btn-submit-checklist:active,
+html.android .submit-btn:active,
+html.android .welcome-btn:active { filter: brightness(0.92); transform: none; }
+html.android .icon-btn { border-radius: 999px; padding: 7px 12px; }
+html.android .icon-btn:hover { border-color: var(--line); color: var(--ink); }
+html.android .icon-btn:active { background: #f0ebe1; }
+
+/* --- login: everything centred on the screen --- */
+html.android .app-shell--login { min-height: 100vh; min-height: 100dvh; }
+html.android .app-shell--login .login-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: calc(24px + var(--sa-top)) calc(24px + var(--sa-right)) calc(24px + var(--sa-bottom)) calc(24px + var(--sa-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+html.android .app-shell--login .login-screen--splash { max-width: none; }
+html.android .login-screen--pin .app-logo { margin-bottom: 16px; }
+html.android .login-screen--pin .app-title {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+html.android .login-screen--pin .login-hint { font-size: 15px; margin-bottom: 8px; min-height: 1.4em; }
+html.android .login-screen--pin .pinpad { width: 100%; }
+html.android .login-screen--pin .pinpad-error { min-height: 0; }
+html.android .pinpad-dots { margin: 16px 0 28px; gap: 18px; }
+html.android .pinpad-dot { width: 14px; height: 14px; }
+html.android .pinpad-dots.is-busy .pinpad-dot { animation: pin-pulse 0.9s ease-in-out infinite; }
+html.android .pinpad-dots.is-busy .pinpad-dot:nth-child(2) { animation-delay: 0.12s; }
+html.android .pinpad-dots.is-busy .pinpad-dot:nth-child(3) { animation-delay: 0.24s; }
+html.android .pinpad-dots.is-busy .pinpad-dot:nth-child(4) { animation-delay: 0.36s; }
+@keyframes pin-pulse {
+  0%, 100% { opacity: 1; transform: none; }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+html.android .pinpad-grid {
+  grid-template-columns: repeat(3, 76px);
+  justify-content: center;
+  gap: 16px 28px;
+  max-width: none;
+}
+html.android .pinpad-key {
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 28px;
+  font-weight: 400;
+  transition: background 120ms ease;
+}
+html.android .pinpad-key:active { transform: none; background: #e9e3d7; }
+html.android .pinpad-key--action { background: transparent; font-size: 24px; }
+html.android .pinpad-key--action:active { background: rgba(27, 26, 23, 0.06); }
+@media (max-height: 640px) {
+  html.android .pinpad-grid { grid-template-columns: repeat(3, 64px); gap: 12px 24px; }
+  html.android .pinpad-key { width: 64px; height: 64px; font-size: 24px; }
+  html.android .login-screen--pin .app-logo { display: none; }
+}
+
+/* a store's name is already in the app bar */
+html.android .store-home-title { display: none; }
+html.android .store-home-head { justify-content: flex-end; }
+
+/* Insights filters: date range across the width, store picker under it */
+html.android .insights-toolbar { gap: 10px; }
+html.android .range-control { display: flex; width: 100%; border-radius: 999px; padding: 4px; }
+html.android .range-btn { flex: 1; border-radius: 999px; padding: 9px 4px; font-weight: 500; font-size: 14px; }
+html.android .store-filter { width: 100%; min-height: 44px; border-radius: 999px; border-color: transparent; box-shadow: var(--shadow); font-weight: 500; padding-left: 16px; }
+
+/* logo at the start of the app bar (main screens) */
+.app-bar-logo { display: inline-flex; margin-right: 10px; }
+.app-bar-logo .app-logo { border-radius: 9px; box-shadow: 0 0 0 1px rgba(246, 243, 236, 0.14); }
+
+/* app lock: covers everything, same centred layout as the PIN login */
+.lock-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  overflow-y: auto;
+  background: var(--paper);
+  animation: view-fade 160ms ease-out both;
+}
+.lock-screen .login-screen--pin .app-logo { margin-bottom: 12px; }

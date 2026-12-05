@@ -84,8 +84,8 @@ let dbPromise = null;
 /** Keep SQL DATE as a plain 'YYYY-MM-DD' string (same as backend/config/db.js). */
 const PARSERS = { 1082: (v) => v };
 
-async function open(options = {}) {
-  const db = await PGlite.create(DB_URL, { parsers: PARSERS, relaxedDurability: false, ...options });
+async function open() {
+  const db = await PGlite.create(DB_URL, { parsers: PARSERS, relaxedDurability: false });
   // Use the phone's timezone so CURRENT_DATE / "today" match the shop floor.
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;

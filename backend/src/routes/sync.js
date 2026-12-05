@@ -11,6 +11,7 @@
  *   POST /api/sync/enroll     { key } -> { deviceToken }  (app's first launch, no PIN)
  *   POST /api/sync/register   admin JWT -> { deviceToken }   (relink from the Sync tab)
  *   GET  /api/sync/pull?since=N             device token -> changes after N
+ *   GET  /api/sync/pull?core=1              device token -> all stores/users/questions (new phone)
  *   POST /api/sync/push       { rows, deleted } device token -> { conflicts }
  *   GET  /api/sync/photo/:uuid               device token -> image bytes
  *
@@ -100,23 +101,31 @@ function selectSql(spec) {
           WHERE t.sync_seq > $1 AND t.sync_seq <= $2 ${extra} ORDER BY t.sync_seq`;
 }
 
+// ?core=1 — just what a new phone needs to log people in (stores, users,
+// checklist questions, settings), all of it in one go; the phone then pulls
+// the history normally. The cursor it returns must not be stored.
+const CORE_TABLES = new Set(['outlets', 'users', 'checklist_items']);
+
 router.get('/pull', requireDevice, wrap(async (req, res) => {
   const pool = getPool();
-  const since = Math.max(0, Number(req.query.since) || 0);
+  const core = req.query.core === '1';
+  const since = core ? 0 : Math.max(0, Number(req.query.since) || 0);
   const { rows: top } = await pool.query(`SELECT last_value, is_called FROM sync_seq`);
   const latest = top[0].is_called ? Number(top[0].last_value) : 0;
-  const upto = Math.min(latest, since + PULL_WINDOW);
+  const upto = core ? latest : Math.min(latest, since + PULL_WINDOW);
 
   const rows = {};
-  for (const spec of SPEC) rows[spec.table] = (await pool.query(selectSql(spec), [since, upto])).rows;
+  for (const spec of SPEC) {
+    rows[spec.table] = core && !CORE_TABLES.has(spec.table) ? [] : (await pool.query(selectSql(spec), [since, upto])).rows;
+  }
   rows.app_settings = (
     await pool.query(`SELECT key, value FROM app_settings WHERE sync_seq > $1 AND sync_seq <= $2`, [since, upto])
   ).rows;
-  const deleted = (
-    await pool.query(`SELECT tbl, uuid FROM sync_tombstones WHERE seq > $1 AND seq <= $2 ORDER BY seq`, [since, upto])
-  ).rows;
+  const deleted = core
+    ? []
+    : (await pool.query(`SELECT tbl, uuid FROM sync_tombstones WHERE seq > $1 AND seq <= $2 ORDER BY seq`, [since, upto])).rows;
 
-  res.json({ rows, deleted, cursor: upto, more: upto < latest });
+  res.json({ rows, deleted, cursor: upto, more: !core && upto < latest, ...(core ? { core: true } : {}) });
 }));
 
 // --- push -----------------------------------------------------------------------

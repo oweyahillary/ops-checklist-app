@@ -10,6 +10,16 @@ import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { IS_LOCAL } from './config';
 import './styles.css';
+import './android.css';
+
+// Android app: native-style look (android.css is scoped to html.android) and
+// its own bundled font, so it looks the same whatever font the phone uses.
+if (IS_LOCAL) {
+  document.documentElement.classList.add('android');
+  import('@fontsource/roboto/latin-400.css');
+  import('@fontsource/roboto/latin-500.css');
+  import('@fontsource/roboto/latin-700.css');
+}
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

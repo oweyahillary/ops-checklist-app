@@ -37,10 +37,10 @@ const TIMEOUT_MS = 90000; // a sleeping free-tier server can take ~a minute to w
 
 // --- state + events --------------------------------------------------------------
 
-const state = { running: false, lastError: null, lastResult: null };
+const state = { running: false, history: false, lastError: null, lastResult: null };
 const emit = () => window.dispatchEvent(new CustomEvent('ops-sync', { detail: { ...state } }));
 
-/** onSyncChange(fn) -> unsubscribe. fn gets { running, lastError, lastResult }. */
+/** onSyncChange(fn) -> unsubscribe. fn gets { running, history, lastError, lastResult }. */
 export function onSyncChange(fn) {
   const h = (e) => fn(e.detail);
   window.addEventListener('ops-sync', h);
@@ -556,10 +556,21 @@ async function linkWithToken(base, deviceToken) {
     await setMeta(client, META.last, null);
   });
   await deleteAllPhotos();
+  try {
+    localStorage.removeItem('ops_recent_logins'); // user ids are renumbered
+  } catch {
+    /* ignore */
+  }
 
   const result = { pushed: 0, pulled: 0, duplicates: 0, failed: 0 };
+  let core = false;
   try {
-    await pull(base, deviceToken, result);
+    // Stores, staff and checklists first, so people can log in straight away;
+    // the history follows in the background (historyDownload below).
+    const first = await http(base, '/sync/pull?core=1', { token: deviceToken });
+    core = !!first.core;
+    if (core) await withSyncTx((client) => applyPulled(client, first, [], new Map(), result));
+    else await pull(base, deviceToken, result); // a server without ?core=1: everything now
   } catch (e) {
     await withSyncTx(async (client) => {
       await client.query(`TRUNCATE ${TABLES.join(', ')}, app_settings, sync_outbox_deleted RESTART IDENTITY CASCADE`);
@@ -567,11 +578,29 @@ async function linkWithToken(base, deviceToken) {
     });
     throw e;
   }
-  await withSyncTx((client) => setMeta(client, META.last, new Date().toISOString()));
+  if (core) {
+    historyDownload();
+  } else {
+    await withSyncTx((client) => setMeta(client, META.last, new Date().toISOString()));
+  }
   state.lastError = null;
   state.lastResult = result;
   emit();
   return result;
+}
+
+/**
+ * The rest of a new phone's data (past checklists, answers, photo records),
+ * pulled by an ordinary sync from cursor 0. state.history is true meanwhile so
+ * the app can say so; if it's interrupted, the next sync carries on.
+ */
+function historyDownload() {
+  state.history = true;
+  emit();
+  syncNow().finally(() => {
+    state.history = false;
+    emit();
+  });
 }
 
 /** unlinkDevice() — stop syncing. The data on this phone stays. */

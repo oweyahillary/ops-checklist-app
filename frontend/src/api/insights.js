@@ -4,9 +4,16 @@
 
 import { apiRequest } from './client';
 
-/** fetchInsights(days, token) -> dashboard payload. days null = all time. */
-export function fetchInsights(days, token) {
-  const q = days ? `?days=${days}` : '';
+/**
+ * fetchInsights({ days, outletId }, token) -> dashboard payload.
+ * days = how many days back, today included (1 = today; null = all time);
+ * outletId null = every store.
+ */
+export function fetchInsights({ days, outletId } = {}, token) {
+  const params = new URLSearchParams();
+  if (days) params.set('days', days);
+  if (outletId) params.set('outletId', outletId);
+  const q = params.toString() ? `?${params.toString()}` : '';
   return apiRequest(`/inspections/insights${q}`, { token });
 }
 

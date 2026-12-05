@@ -5,7 +5,8 @@
  * trend, store league, most-failed questions, a store × category pass-rate
  * heatmap, and today's submission status. Plus listFlags() to drill into the
  * flagged occurrences behind a chart element. "Passed" = an answer not flagged.
- * An optional `days` window filters everything by shift_date.
+ * Optional filters: `days` (how many days back, today included — 1 = today)
+ * and `outletId` (one store). Today's status ignores them.
  */
 
 const { getPool } = require('../config/db');
@@ -14,17 +15,30 @@ const SECTIONS = ['opening', 'shift', 'closing'];
 const CAT_ORDER =
   "min(CASE ci.section WHEN 'opening' THEN 0 WHEN 'shift' THEN 100 WHEN 'closing' THEN 200 ELSE 300 END + ci.sort_order)";
 
-async function getInsights(days) {
+async function getInsights(days, outletId) {
   const pool = getPool();
-  const filter = days ? 'WHERE s.shift_date >= CURRENT_DATE - $1::int' : '';
-  const p = days ? [days] : [];
+  // days = how many days back, today included (1 = today only); outletId = one store.
+  const conds = [];
+  const p = [];
+  if (days) {
+    p.push(Number(days));
+    conds.push(`s.shift_date > CURRENT_DATE - $${p.length}::int`);
+  }
+  if (outletId) {
+    p.push(Number(outletId));
+    conds.push(`s.outlet_id = $${p.length}`);
+  }
+  const filter = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
   const kpis = (
     await pool.query(
       `SELECT count(DISTINCT s.id)::int AS inspections,
               count(*) FILTER (WHERE sa.flagged)::int AS flags,
               COALESCE(round(100.0 * count(*) FILTER (WHERE NOT sa.flagged) / NULLIF(count(*), 0)), 0)::int AS compliance,
-              (SELECT count(*) FROM attachments)::int AS photos
+              (SELECT count(*) FROM attachments att
+                 JOIN submission_answers sa ON sa.id = att.submission_answer_id
+                 JOIN submissions s ON s.id = sa.submission_id
+                 ${filter})::int AS photos
        FROM submission_answers sa
        JOIN submissions s ON s.id = sa.submission_id
        ${filter}`,
@@ -136,7 +150,83 @@ async function getInsights(days) {
     sections: SECTIONS.map((sec) => ({ section: sec, ...(doneMap[store]?.[sec] || { done: false, flags: 0 }) })),
   }));
 
-  return { kpis, trend: { dates, series }, league, offenders, heatmap, todayStatus };
+  // Per checklist (opening / shift / closing) and per store × checklist:
+  // pass rate, how many were done, failed items, the most-failed question.
+  const bySection = (
+    await pool.query(
+      `SELECT s.section, count(DISTINCT s.id)::int AS done,
+              COALESCE(round(100.0 * count(*) FILTER (WHERE NOT sa.flagged) / NULLIF(count(*), 0)), 0)::int AS pct,
+              count(*) FILTER (WHERE sa.flagged)::int AS flags
+       FROM submission_answers sa
+       JOIN submissions s ON s.id = sa.submission_id
+       ${filter}
+       GROUP BY s.section`,
+      p
+    )
+  ).rows;
+  const topBySection = (
+    await pool.query(
+      `SELECT DISTINCT ON (section) section, label, fails FROM (
+         SELECT s.section, ci.label, count(*) FILTER (WHERE sa.flagged)::int AS fails
+         FROM submission_answers sa
+         JOIN submissions s ON s.id = sa.submission_id
+         JOIN checklist_items ci ON ci.id = sa.checklist_item_id
+         ${filter}
+         GROUP BY s.section, ci.label
+         HAVING count(*) FILTER (WHERE sa.flagged) > 0
+       ) x
+       ORDER BY section, fails DESC, label`,
+      p
+    )
+  ).rows;
+  const cells = (
+    await pool.query(
+      `SELECT o.id AS "outletId", o.name, s.section, count(DISTINCT s.id)::int AS done,
+              round(100.0 * count(*) FILTER (WHERE NOT sa.flagged) / count(*))::int AS pct
+       FROM submission_answers sa
+       JOIN submissions s ON s.id = sa.submission_id
+       JOIN outlets o ON o.id = s.outlet_id
+       ${filter}
+       GROUP BY o.id, o.name, s.section`,
+      p
+    )
+  ).rows;
+
+  // Expected checklists in the range: one of each, per day, per active store.
+  const storeRows = (
+    await pool.query(
+      outletId ? 'SELECT id, name FROM outlets WHERE id = $1' : 'SELECT id, name FROM outlets WHERE active = TRUE ORDER BY name',
+      outletId ? [Number(outletId)] : []
+    )
+  ).rows;
+  const perStoreSection = days ? Number(days) : null;
+  kpis.expected = perStoreSection ? storeRows.length * SECTIONS.length * perStoreSection : null;
+
+  const sections = SECTIONS.map((section) => {
+    const r = bySection.find((x) => x.section === section);
+    const top = topBySection.find((x) => x.section === section);
+    return {
+      section,
+      done: r ? r.done : 0,
+      expected: perStoreSection ? storeRows.length * perStoreSection : null,
+      pct: r ? r.pct : null,
+      flags: r ? r.flags : 0,
+      topIssue: top ? { label: top.label, fails: top.fails } : null,
+    };
+  });
+
+  const scoreNames = new Map(storeRows.map((o) => [o.id, o.name]));
+  for (const c of cells) if (!scoreNames.has(c.outletId)) scoreNames.set(c.outletId, c.name);
+  const scorecard = [...scoreNames.entries()].map(([id, name]) => ({
+    outletId: id,
+    store: name,
+    sections: SECTIONS.map((section) => {
+      const c = cells.find((x) => x.outletId === id && x.section === section);
+      return { section, done: c ? c.done : 0, expected: perStoreSection, pct: c ? c.pct : null };
+    }),
+  }));
+
+  return { kpis, trend: { dates, series }, league, offenders, heatmap, todayStatus, sections, scorecard };
 }
 
 /**
@@ -154,7 +244,7 @@ async function listFlags({ label, outletId, category, days } = {}) {
   if (label) add(label, 'ci.label = $$');
   if (outletId) add(Number(outletId), 's.outlet_id = $$');
   if (category) add(category, 'ci.category = $$');
-  if (days) add(Number(days), 's.shift_date >= CURRENT_DATE - $$::int');
+  if (days) add(Number(days), 's.shift_date > CURRENT_DATE - $$::int');
 
   const { rows } = await pool.query(
     `SELECT o.name AS outlet_name, s.section, s.shift_date, ci.label, sa.comment,
