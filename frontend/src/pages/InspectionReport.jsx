@@ -9,10 +9,10 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchInspectionReport, downloadInspectionReport } from '../api/inspections';
+import { fetchInspectionReport } from '../api/inspections';
 import InspectionPhoto from '../components/InspectionPhoto';
-import { scoreClass, triggerDownload, slug } from '../utils/ui';
-import { emailInspectionReport } from '../utils/reportEmail';
+import { scoreClass } from '../utils/ui';
+import { emailInspectionReport, shareInspectionReport } from '../utils/reportEmail';
 import { Capacitor } from '@capacitor/core';
 
 const CAN_EMAIL = Capacitor.isNativePlatform();
@@ -34,8 +34,7 @@ export default function InspectionReport({ store, date }) {
   async function download() {
     setBusy(true);
     try {
-      const blob = await downloadInspectionReport(store.outletId, date, token);
-      await triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
+      await shareInspectionReport(store, date, token, report && report.overall.pct);
     } catch {
       /* ignore */
     } finally {
@@ -85,7 +84,7 @@ export default function InspectionReport({ store, date }) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" />
           </svg>
-          {busy === true ? 'Preparing…' : CAN_EMAIL ? 'Share PDF' : 'Download full PDF'}
+          {busy === true ? 'Preparing…' : CAN_EMAIL ? 'Share' : 'Download full PDF'}
         </button>
         </div>
       </div>

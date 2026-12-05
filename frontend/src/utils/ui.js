@@ -15,15 +15,19 @@ function blobToBase64(blob) {
   });
 }
 
-/** shareFile(blob, filename) — native share sheet for a generated file. */
-export async function shareFile(blob, filename) {
+/**
+ * shareFile(blob, filename, text?) — native share sheet for a generated file
+ * (WhatsApp, Gmail, Drive, Telegram… whatever the phone has). `text` becomes
+ * the message/caption in apps that take one.
+ */
+export async function shareFile(blob, filename, text) {
   const { uri } = await Filesystem.writeFile({
     path: filename,
     data: await blobToBase64(blob),
     directory: Directory.Cache,
   });
   try {
-    await Share.share({ title: filename, files: [uri] });
+    await Share.share({ title: filename, files: [uri], ...(text ? { text } : {}) });
   } catch (err) {
     // Closing the share sheet without picking an app isn't an error.
     if (!/cancel/i.test(String(err && err.message))) throw err;
@@ -43,9 +47,9 @@ export function scoreClass(pct) {
  * In the Android app a download link does nothing, so the file is written to
  * the app's cache and handed to the share sheet (WhatsApp, email, Drive…).
  */
-export async function triggerDownload(blob, filename) {
+export async function triggerDownload(blob, filename, text) {
   if (Capacitor.isNativePlatform()) {
-    await shareFile(blob, filename);
+    await shareFile(blob, filename, text);
     return;
   }
   const url = URL.createObjectURL(blob);
@@ -83,6 +87,6 @@ export async function emailFile(blob, filename, { to = [], subject = '', body = 
       attachments: [{ type: 'base64', path: await blobToBase64(blob), name: filename }],
     });
   } catch {
-    await shareFile(blob, filename); // no email app — let them pick something else
+    await shareFile(blob, filename, body); // no email app — let them pick something else
   }
 }

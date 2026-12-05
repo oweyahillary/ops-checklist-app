@@ -11,9 +11,9 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { fetchInspections, downloadInspectionReport } from '../api/inspections';
-import { scoreClass, triggerDownload, slug } from '../utils/ui';
-import { emailInspectionReport } from '../utils/reportEmail';
+import { fetchInspections } from '../api/inspections';
+import { scoreClass } from '../utils/ui';
+import { emailInspectionReport, shareInspectionReport } from '../utils/reportEmail';
 import { Capacitor } from '@capacitor/core';
 
 const CAN_EMAIL = Capacitor.isNativePlatform();
@@ -31,12 +31,12 @@ export default function InspectionsList({ store, onOpenReport }) {
     fetchInspections(store.outletId, token).then(setRows).finally(() => setLoading(false));
   }, [store.outletId, token]);
 
-  async function download(date, e) {
+  async function download(r, e) {
+    const date = r.date;
     e.stopPropagation();
     setBusy(date);
     try {
-      const blob = await downloadInspectionReport(store.outletId, date, token);
-      await triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
+      await shareInspectionReport(store, date, token, r.overall.pct);
     } catch {
       /* ignore — the row stays put */
     } finally {
@@ -96,10 +96,10 @@ export default function InspectionsList({ store, onOpenReport }) {
               <td className="insp-actions">
                 <button
                   className="btn-pdf btn-pdf--sm"
-                  onClick={(e) => download(r.date, e)}
+                  onClick={(e) => download(r, e)}
                   disabled={busy === r.date}
                 >
-                  {busy === r.date ? '…' : 'PDF'}
+                  {busy === r.date ? '…' : CAN_EMAIL ? 'Share' : 'PDF'}
                 </button>
                 {CAN_EMAIL && (
                   <button
