@@ -13,6 +13,10 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { fetchInspections, downloadInspectionReport } from '../api/inspections';
 import { scoreClass, triggerDownload, slug } from '../utils/ui';
+import { emailInspectionReport } from '../utils/reportEmail';
+import { Capacitor } from '@capacitor/core';
+
+const CAN_EMAIL = Capacitor.isNativePlatform();
 
 const SECTIONS = ['opening', 'shift', 'closing'];
 const LABEL = { opening: 'Opening', shift: 'Shift', closing: 'Closing' };
@@ -35,6 +39,18 @@ export default function InspectionsList({ store, onOpenReport }) {
       await triggerDownload(blob, `inspection-${slug(store.name)}-${date}.pdf`);
     } catch {
       /* ignore — the row stays put */
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function email(r, e) {
+    e.stopPropagation();
+    setBusy(r.date);
+    try {
+      await emailInspectionReport(store, r.date, token, r.overall.pct);
+    } catch {
+      /* ignore */
     } finally {
       setBusy(null);
     }
@@ -85,6 +101,15 @@ export default function InspectionsList({ store, onOpenReport }) {
                 >
                   {busy === r.date ? '…' : 'PDF'}
                 </button>
+                {CAN_EMAIL && (
+                  <button
+                    className="btn-pdf btn-pdf--sm btn-pdf--alt"
+                    onClick={(e) => email(r, e)}
+                    disabled={busy === r.date}
+                  >
+                    Email
+                  </button>
+                )}
               </td>
             </tr>
           ))}

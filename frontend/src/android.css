@@ -492,3 +492,29 @@ html.android .store-filter { width: 100%; min-height: 44px; border-radius: 999px
   animation: view-fade 160ms ease-out both;
 }
 .lock-screen .login-screen--pin .app-logo { margin-bottom: 12px; }
+.lock-finger { margin: 18px auto 0; }
+
+/* on/off switch (Material style) */
+.switch {
+  flex: none;
+  position: relative;
+  width: 46px;
+  height: 28px;
+  border-radius: 14px;
+  background: #d9d2c4;
+  transition: background 160ms ease;
+}
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: transform 160ms ease;
+}
+.switch.is-on { background: var(--yes); }
+.switch.is-on::after { transform: translateX(18px); }

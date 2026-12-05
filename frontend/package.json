@@ -1,6 +1,6 @@
 {
   "name": "ops-checklist-frontend",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "android:sync": "vite build --mode android && cap sync android",
     "android:apk": "vite build --mode android && cap sync android && cd android && gradlew.bat assembleDebug",
+    "android:release": "vite build --mode android && cap sync android && cd android && gradlew.bat assembleRelease",
     "android:open": "cap open android"
   },
   "dependencies": {
@@ -18,9 +19,11 @@
     "@capacitor/core": "8.5.3",
     "@capacitor/filesystem": "8.1.4",
     "@capacitor/share": "8.0.3",
+    "@capgo/capacitor-native-biometric": "^8.9.3",
     "@electric-sql/pglite": "0.5.10",
     "@fontsource/roboto": "^5.3.0",
     "bcryptjs": "3.0.3",
+    "capacitor-email-composer": "^8.0.0",
     "pdfkit": "0.20.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"

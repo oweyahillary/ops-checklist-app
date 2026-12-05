@@ -3,7 +3,7 @@
  *
  * Who's logged in, then:
  *   Data — server sync status (+ Sync now), email/share a backup, restore one.
- *   Account — log out.
+ *   Account — fingerprint unlock for the app lock (if the phone has one), log out.
  *   Server — only on a phone set up on its own: connect it to the server.
  *   (No Disconnect button: a linked phone stays linked — too tempting to try.)
  *
@@ -20,7 +20,8 @@ import { useEffect, useState } from 'react';
 import { exportBackup, restoreBackup, getSyncStatus, syncNow, onSyncChange } from '../api/device';
 import { useAuth } from '../context/AuthContext';
 import ConnectServer from '../components/ConnectServer';
-import { CloudIcon, MailIcon, RestoreIcon, LogoutIcon, SyncIcon } from '../components/Icons';
+import { CloudIcon, MailIcon, RestoreIcon, LogoutIcon, SyncIcon, FingerprintIcon } from '../components/Icons';
+import { biometricAvailable, biometricEnabled, setBiometricEnabled, verifyBiometric } from '../utils/biometric';
 import { triggerDownload } from '../utils/ui';
 import { version } from '../../package.json';
 
@@ -68,6 +69,25 @@ export default function DeviceData({ onLogout }) {
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
   const [connecting, setConnecting] = useState(false);
+  const [fingerReady, setFingerReady] = useState(false);
+  const [fingerOn, setFingerOn] = useState(biometricEnabled);
+
+  useEffect(() => {
+    biometricAvailable().then(setFingerReady);
+  }, []);
+
+  async function toggleFinger() {
+    if (fingerOn) {
+      setBiometricEnabled(false);
+      setFingerOn(false);
+      return;
+    }
+    // Prove it works before relying on it.
+    if (await verifyBiometric('Confirm to turn on fingerprint unlock')) {
+      setBiometricEnabled(true);
+      setFingerOn(true);
+    }
+  }
 
   async function doExport() {
     setBusy('export');
@@ -179,6 +199,20 @@ export default function DeviceData({ onLogout }) {
 
       <h3 className="list-heading">Account</h3>
       <div className="list-card">
+        {fingerReady && (
+          <button className="list-row" onClick={toggleFinger} role="switch" aria-checked={fingerOn}>
+            <span className="list-icon">
+              <FingerprintIcon />
+            </span>
+            <span className="list-text">
+              <span className="list-title">Unlock with fingerprint</span>
+              <span className="list-sub">
+                When the app locks, a fingerprint saved on this phone unlocks it. Logging in still needs a PIN.
+              </span>
+            </span>
+            <span className={`switch ${fingerOn ? 'is-on' : ''}`} aria-hidden="true" />
+          </button>
+        )}
         <button className="list-row" onClick={onLogout}>
           <span className="list-icon">
             <LogoutIcon />

@@ -1879,6 +1879,21 @@ button {
 
 .insp-actions {
   text-align: right;
+  white-space: nowrap;
+}
+.insp-actions .btn-pdf + .btn-pdf {
+  margin-left: 6px;
+}
+.report-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.btn-pdf--alt {
+  background: var(--surface, #fff);
+  color: var(--ember);
+  box-shadow: inset 0 0 0 1.5px var(--ember);
 }
 
 .btn-pdf--sm {

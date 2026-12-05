@@ -104,3 +104,14 @@ export const ChevronIcon = (p) => (
     <path d="m9 6 6 6-6 6" />
   </Svg>
 );
+
+export const FingerprintIcon = (p) => (
+  <Svg {...p}>
+    <path d="M6.5 7.5a7 7 0 0 1 11.6 2" />
+    <path d="M4.5 12.5a7.5 7.5 0 0 1 .6-3" />
+    <path d="M8 19a13 13 0 0 1-1.3-6 5.3 5.3 0 0 1 10.6 0v1" />
+    <path d="M12 13v1.5a11 11 0 0 0 1.6 5.7" />
+    <path d="M9.6 13a2.4 2.4 0 0 1 4.8 0v1.2a7 7 0 0 0 1.2 4" />
+    <path d="M17.6 17.5a14 14 0 0 0 .7-3.5" />
+  </Svg>
+);

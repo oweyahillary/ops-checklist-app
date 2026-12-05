@@ -12,6 +12,10 @@ import { useAuth } from '../context/AuthContext';
 import { fetchInspectionReport, downloadInspectionReport } from '../api/inspections';
 import InspectionPhoto from '../components/InspectionPhoto';
 import { scoreClass, triggerDownload, slug } from '../utils/ui';
+import { emailInspectionReport } from '../utils/reportEmail';
+import { Capacitor } from '@capacitor/core';
+
+const CAN_EMAIL = Capacitor.isNativePlatform();
 
 const LABEL = { opening: 'Opening', shift: 'Shift', closing: 'Closing' };
 
@@ -39,6 +43,17 @@ export default function InspectionReport({ store, date }) {
     }
   }
 
+  async function email() {
+    setBusy('email');
+    try {
+      await emailInspectionReport(store, date, token, report && report.overall.pct);
+    } catch {
+      /* ignore */
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) return <p className="loading-text">Loading report…</p>;
   if (!report) return <p className="loading-text">No report found for this date.</p>;
 
@@ -56,12 +71,23 @@ export default function InspectionReport({ store, date }) {
             </span>
           </p>
         </div>
-        <button className="btn-pdf" onClick={download} disabled={busy}>
+        <div className="report-actions">
+        {CAN_EMAIL && (
+          <button className="btn-pdf btn-pdf--alt" onClick={email} disabled={!!busy}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="5" width="18" height="14" rx="2" />
+              <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+            </svg>
+            {busy === 'email' ? 'Preparing…' : 'Email'}
+          </button>
+        )}
+        <button className="btn-pdf" onClick={download} disabled={!!busy}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M12 3v11m0 0l-4-4m4 4l4-4M5 19h14" />
           </svg>
-          {busy ? 'Preparing…' : 'Download full PDF'}
+          {busy === true ? 'Preparing…' : CAN_EMAIL ? 'Share PDF' : 'Download full PDF'}
         </button>
+        </div>
       </div>
 
       {report.sections.map((sec) => (

@@ -62,3 +62,27 @@ export async function triggerDownload(blob, filename) {
 export function slug(name) {
   return name.replace(/\s+/g, '-').toLowerCase();
 }
+
+/**
+ * emailFile(blob, filename, { to, subject, body }) — open the phone's email
+ * app with a new message and the file already attached. Only true email apps
+ * are offered (Gmail, Outlook…), not WhatsApp. If the phone has no email app,
+ * or this isn't the Android app, it falls back to triggerDownload.
+ */
+export async function emailFile(blob, filename, { to = [], subject = '', body = '' } = {}) {
+  if (!Capacitor.isNativePlatform()) {
+    await triggerDownload(blob, filename);
+    return;
+  }
+  const { EmailComposer } = await import('capacitor-email-composer');
+  try {
+    await EmailComposer.open({
+      to: to.filter(Boolean),
+      subject,
+      body,
+      attachments: [{ type: 'base64', path: await blobToBase64(blob), name: filename }],
+    });
+  } catch {
+    await shareFile(blob, filename); // no email app — let them pick something else
+  }
+}
